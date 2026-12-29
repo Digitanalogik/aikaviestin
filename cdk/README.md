@@ -47,8 +47,8 @@ cdk diff
 cdk deploy    # real AWS account: creates bucket, distribution and DNS records
 ```
 
-The first deployment takes ~15 minutes (CloudFront provisioning). Once the
-alias records propagate, https://aika.viest.in serves the app.
+The first deployment took about 4 minutes; CloudFront provisioning can take
+longer. Once the alias records propagate, https://aika.viest.in serves the app.
 
 ## Day-to-day content updates
 
@@ -61,3 +61,40 @@ cd cdk && cdk deploy
 
 `cdk outputs` shows `SiteUrl`, `CloudFrontDomain`, `DistributionId` and
 `BucketName` — needed for manual cache invalidations or direct bucket access.
+
+## Deployed resources
+
+Values from the first deployment (2026-12-30); `cdk outputs` always shows the
+current ones:
+
+- Bucket: `aikastack-sitebucket397a1860-ctiplvviajgl`
+- Distribution ID: `EFKSZ68R5LIM3`
+- CloudFront domain: `d2lbr6vqmvrp67.cloudfront.net`
+- Site: https://aika.viest.in
+
+For a manual cache invalidation after uploading files directly to the bucket:
+
+```bash
+aws cloudfront create-invalidation --distribution-id EFKSZ68R5LIM3 --paths "/*"
+```
+
+## Verify after deploy
+
+```bash
+curl -sI https://aika.viest.in/          # expect HTTP/2 200
+curl -s https://aika.viest.in/ | grep -o '<title>[^<]*</title>'
+```
+
+If the custom domain does not resolve yet, the Route 53 alias records can take
+a few minutes to propagate; the site is already reachable on the
+`CloudFrontDomain` output. A local resolver that cached an earlier NXDOMAIN can
+be flushed with `sudo resolvectl flush-caches`.
+
+## Troubleshooting
+
+- **Non-interactive shells**: CDK asks for confirmation on IAM changes and
+  cannot prompt without a TTY. After reviewing `cdk diff`, rerun with
+  `cdk deploy --require-approval never`.
+- **`cdk destroy`**: removes the distribution and the DNS records but keeps the
+  bucket (RETAIN). Delete the bucket manually if you also want its content
+  gone.
