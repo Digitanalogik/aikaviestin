@@ -1,17 +1,19 @@
 # AGENTS.md
 
-## Project overview
+## Project identity and scope
 
-Aika Viestin is a local-first, responsive single-page app with four modes: Stopwatch, Countdown, Pomodoro, and Intervals. Its deployment target is `https://aika.viest.in`. It uses React, TypeScript, Vite, plain CSS, and browser APIs; there is no backend, account system, or remote data source. Active timers and laps are deliberately not restored after a reload, while settings, sound preference, and custom presets are persisted locally.
+Aika Viestin is a local-first, responsive single-page app with four modes: Stopwatch, Countdown, Pomodoro, and Intervals. The live site is `https://aika.viest.in/`. It uses React, TypeScript, Vite, plain CSS, and browser APIs; there is no backend, account system, tracking, or remote data source. Active timers and laps are deliberately not restored after a reload, while settings, sound preference, and custom presets are persisted locally.
+
+Read [docs/KNOWLEDGE_BANK.md](docs/KNOWLEDGE_BANK.md) for the detailed mental map, audit findings, candidate features, and roadmap. Read [cdk/README.md](cdk/README.md) before infrastructure work.
 
 ## Stack and commands
 
 - Use Node.js 22.12 or newer and npm. The package is ESM (`"type": "module"`).
 - React 19, Vite 6, strict TypeScript, Vitest with jsdom, Testing Library, lucide-react, and global CSS are already in use. Do not introduce another framework, state manager, router, or backend without a clear requirement.
-- Run commands from the repository root. Install dependencies with `npm install` when needed.
-- `npm run dev` starts Vite; `npm run check` runs TypeScript; `npm test` runs Vitest; `npm run build` runs the production build.
-- Format with Prettier, which is not currently a declared dependency: `npx --yes prettier --write .`. Verify with `npx --yes prettier --check .`.
-- Do not edit `package-lock.json` manually or commit generated files such as `node_modules` and `dist`.
+- Run application commands from the repository root. Install dependencies with `npm install` when needed: `npm run dev`, `npm run check`, `npm test`, `npm run build`, and `npm run preview`.
+- CDK commands run from `cdk/` after `npm ci` there. `npm run typecheck` is safe to run locally; `cdk synth`, `cdk diff`, `cdk deploy`, and `cdk destroy` are separate AWS operations requiring explicit approval.
+- Format with Prettier, which is not currently a declared dependency: `npx --yes prettier --write .`. Verify with `npx --yes prettier --check .`. Prettier pinning and a single `verify` script are proposed work, not existing scripts.
+- Do not edit `package-lock.json` manually or commit generated files such as `node_modules`, `dist`, or `cdk/cdk.out`.
 
 ## Architecture and file map
 
@@ -19,9 +21,14 @@ Aika Viestin is a local-first, responsive single-page app with four modes: Stopw
 - `src/hooks/useTimer.ts`: React integration for the domain. It samples `performance.now()`, settles completed sessions, and resets the session when the mode or phase plan changes.
 - `src/domain/storage.ts`: localStorage persistence, settings normalization, built-in presets, and custom-preset validation.
 - `src/App.tsx`: UI and browser integration, including preferences, presets, keyboard shortcuts, audio, fullscreen, CSV export, and responsive layout. Keep timer calculations in the domain rather than adding them here.
-- `src/styles/app.css`: global styling and responsive breakpoints. Preserve keyboard focus styles, mobile navigation, and reduced-motion support.
-- `tests/`: Vitest domain tests and Testing Library interaction tests. Add tests beside the behavior being changed.
-- `vite.config.ts`: React plugin and Vitest configuration; tests are included from `tests/**/*.test.ts` and `tests/**/*.test.tsx`.
+- `src/styles/app.css`: global styling and responsive breakpoints at 1150, 850, 680, and 390 px. Preserve keyboard focus styles, mobile navigation, and reduced-motion support.
+- `src/main.tsx`, `index.html`, `vite.config.ts`: React mount, HTML entry, React plugin, and Vitest jsdom configuration. Tests are included from `tests/**/*.test.ts` and `tests/**/*.test.tsx`.
+- `tests/`: deterministic Vitest domain tests and Testing Library interaction tests. Add tests beside the behavior being changed.
+- `cdk/bin/aika.ts`: CDK entrypoint, context validation, stack environment, domain/certificate wiring, and the `dist/` asset path.
+- `cdk/lib/aika-stack.ts`: private retained S3, CloudFront/OAC, bucket deployment, Route 53 aliases, and outputs.
+- `cdk/cdk.json` and `cdk/cdk.context.json`: CDK context and deployment configuration. The context cache is intentionally tracked; review it before changes.
+- `cdk/README.md`: infrastructure runbook and deployed-resource/debugging reference.
+- `docs/KNOWLEDGE_BANK.md`: durable architecture, audit, and feature-roadmap reference.
 
 ## Timing and behavior invariants
 
@@ -47,17 +54,31 @@ Aika Viestin is a local-first, responsive single-page app with four modes: Stopw
 - Test exact boundaries, pause/resume, background catch-up, completion clamping, formatting, phase ordering, malformed storage, and user interactions. Use explicit timestamps rather than real-time sleeps.
 - Preserve accessible labels, roles, live regions, keyboard behavior, responsive layouts, and reduced-motion handling when changing the UI.
 
+## House rules for feature changes
+
+- Preserve the local-first/no-backend boundary and the timing, phase, formatting, and persistence invariants above unless the user explicitly requests a behavior change or storage migration.
+- Keep timing calculations in pure domain functions and browser side effects in React/browser layers. Do not add UI-side timekeeping or a new state manager by accident.
+- Treat the audit findings and roadmap in `docs/KNOWLEDGE_BANK.md` as proposals, not automatic instructions. Implement a finding only when requested or approved, and add regression coverage for the behavior.
+- Make the smallest coherent change, follow existing functional-component/hook and strict-TypeScript conventions, and preserve accessible labels, keyboard behavior, responsive layouts, focus styles, and reduced-motion support.
+- Update relevant documentation when architecture, commands, storage, deployment, or operational boundaries change. Do not present unverified audit claims as completed fixes.
+
 ## GitHub and `GO!` authorization
 
-- GitHub is already configured as the `origin` remote: `git@github.com:Digitanalogik/aikaviestin.git` (SSH). The repository is currently on `main`; push to `origin main` unless the user specifies a different branch.
-- The exact phrase `GO!` is explicit permission to stage every modified, deleted, and newly added project file, commit the changes, and push the commit to `origin`. Review the status and diff first, use `git add -A`, and exclude generated dependencies, build output, and secrets.
-- Use a concise, descriptive commit message that identifies the substantive change, such as `docs: rebrand to Aika Viestin`, rather than a vague label such as `update`.
-- Do not force-push, rewrite history, or push to another remote or branch without separate explicit approval. If there are no changes, do not create an empty commit.
+- GitHub is configured as `origin`: `git@github.com:Digitanalogik/aikaviestin.git` (SSH). The repository is currently on `main`.
+- The exact phrase `GO!` authorizes staging the intended modified, deleted, and newly added project files, committing them, and pushing that commit to `origin main`. Any other branch or remote requires separate explicit approval. Review status and diff first; use `git add -A` only after excluding generated dependencies, build output, context output, and secrets.
+- Use a concise, descriptive commit message that identifies the substantive change, such as `docs: add Aika Viestin maintenance guide`, rather than `update`.
+- `GO!` does **not** authorize force-pushing, history rewrites, pushing another remote/branch, creating or moving tags, publishing releases, or any AWS operation. Those require separate explicit approval. If there are no changes, do not create an empty commit.
 - After a successful push, report the commit hash and destination. If the push fails, report the error and leave the commit local rather than attempting a destructive recovery.
+
+## AWS production and releases
+
+- Git permission and production deployment permission are independent. Never infer permission for `cdk deploy`, `cdk destroy`, cache invalidation, DNS changes, or other AWS mutations from `GO!`.
+- For an explicitly approved AWS update, follow `cdk/README.md`: create a fresh production build, inspect synth/diff, deploy, and verify the site. Never deploy merely to publish a commit.
+- The `v1.0.0` tag and GitHub release already exist. Do not rewrite them or silently change versions; use a subsequent semantic-version release when explicitly requested.
 
 ## Change workflow
 
-1. Read the relevant domain, hook, UI, and test files before editing.
-2. Make the smallest coherent change and add or update regression tests for behavior changes.
-3. Run Prettier, `npm run check`, and `npm test`; run `npm run build` when feasible. If dependencies cannot be installed or a check cannot run, report that limitation rather than claiming success.
-4. Review the final diff and ensure unrelated files were not changed.
+1. Read `AGENTS.md`, the relevant knowledge-bank sections, and the relevant domain, hook, UI, infrastructure, and test files before editing.
+2. Make the smallest coherent change and add or update regression tests for behavior changes, including boundary and error cases.
+3. Run Prettier, `npm run check`, `npm test`, `npm run build`, and `cd cdk && npm run typecheck` when feasible. If dependencies cannot be installed or a check cannot run, report that limitation rather than claiming success.
+4. Review the final diff and ensure unrelated files were not changed. Leave the changes uncommitted unless `GO!` or another explicit Git instruction was given.

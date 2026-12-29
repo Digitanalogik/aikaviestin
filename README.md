@@ -2,13 +2,13 @@
 
 A local-first, responsive timer app with four modes: **Stopwatch**, **Countdown**, **Pomodoro**, and **Intervals**.
 
-**Deployment target:** [aika.viest.in](https://aika.viest.in)
+**Live site:** [https://aika.viest.in/](https://aika.viest.in/)
 
-This is a functional reference prototype intended to inform a specification-driven autonomous coding benchmark.
+**Documentation:** [Knowledge bank](docs/KNOWLEDGE_BANK.md) · [Agent and maintainer house rules](AGENTS.md) · [CDK runbook](cdk/README.md)
 
-## Run
+## Quick start
 
-Requirements: Node.js 22.12+ (recommended), npm, modern browser.
+Requirements: Node.js 22.12 or newer, npm, and a modern browser.
 
 ```bash
 npm install
@@ -18,42 +18,43 @@ npm run dev
 Open the local URL shown by Vite, normally `http://localhost:5173`.
 
 ```bash
-npm run check    # TypeScript
-npm test         # Vitest
-npm run build    # production dist/
-npm run preview  # preview production dist/
+npm run check    # strict application TypeScript
+npm test         # Vitest domain and UI tests
+npm run build    # typecheck + production dist/
+npm run preview  # preview the production build
 ```
+
+For CDK typechecking, run `cd cdk && npm run typecheck` after installing the CDK dependencies with `cd cdk && npm ci`.
 
 ## Features
 
-- Stopwatch: centisecond display, pause/resume, lap captures, downloadable lap CSV.
-- Countdown: configurable minutes and seconds, completion alert.
-- Pomodoro: `N` focus sessions, short breaks after sessions 1..N-1, long break after session N, then completion; automatically advances phases.
-- Intervals: optional prepare period, `N` work phases, recovery between work phases (no rest after last round); automatically advances phases.
-- Timers derive current time from a monotonic clock (`performance.now()`) so hidden-tab throttling cannot accumulate clock drift.
-- Presets: three bundled templates plus 30 optional user-saved custom presets. Settings persist in `localStorage`.
-- Sound toggle, fullscreen, responsive layout, keyboard shortcuts (`Space`, `R`, `L`).
-- Timers are deliberately **not** restored on page reload. Settings and custom presets are restored.
+- Stopwatch: centisecond display, pause/resume, lap captures, and downloadable lap CSV.
+- Countdown: configurable minutes and seconds with completion alert.
+- Pomodoro: `N` focus sessions, short breaks between rounds, and a long break after the final round; phases advance automatically.
+- Intervals: optional preparation, `N` work phases, and recovery between rounds, with no rest after the final work phase.
+- Monotonic `performance.now()` timekeeping so hidden-tab throttling does not accumulate clock drift.
+- Three bundled presets plus custom presets, with settings and preferences persisted in `localStorage`.
+- Sound toggle, fullscreen, responsive layout, and keyboard shortcuts (`Space`, `R`, `L`).
+- Active timers and laps are deliberately **not** restored after reload; settings, sound preference, and custom presets are restored.
 
-## Design
+## Architecture
 
-`src/domain/timer.ts` holds pure timer calculation, phase scheduling and session transitions. `src/hooks/useTimer.ts` handles real-time sampling. `src/App.tsx` renders UI and handles browser integration. `src/domain/storage.ts` validates local preferences.
+`src/domain/timer.ts` contains pure timer calculations, phase scheduling, and session transitions. `src/hooks/useTimer.ts` samples real time, while `src/App.tsx` renders the UI and handles browser integration. `src/domain/storage.ts` validates local preferences under the compatibility key `timer-lab:v1`.
 
-The UI's 40 ms interval is a **refresh schedule, not the source of time**. The domain engine computes the correct phase based on elapsed monotonic milliseconds, even if several phases elapsed between refreshes.
+The UI's 40 ms interval is a **refresh schedule, not the source of time**. The domain engine derives the current phase from elapsed monotonic milliseconds, including when several phases elapse between refreshes. Keep new timing logic in the domain and browser side effects in the React/browser layers.
 
-## Benchmark fairness
+The [knowledge bank](docs/KNOWLEDGE_BANK.md) records phase rules, persistence constraints, the audit backlog, and proposed maintenance work. The current `v1.0.0` release coexists with root package metadata that still says `timer-lab@0.1.0`; that drift is intentionally documented rather than silently changed.
 
-**Do not provide this reference code to a benchmark agent.** Distribute only `timer-lab-challenge.zip` (or the files in `challenge/`). The spec specifies behavior rather than how to build the implementation.
+## Known status and maintenance
 
-## Offline verification note
+The latest audit reproduced two UI test failures around numeric-setting accessible labels (F-01). Typechecks pass, but the tree should not be described as fully green until `npm test` passes. See the [knowledge bank](docs/KNOWLEDGE_BANK.md#6-audit-findings-and-repair-backlog) for the prioritized findings and proposed roadmap.
 
-Source is supplied with npm manifests; dependencies must be installed from an npm registry on a networked machine. The reference artifact was authored in an environment without npm registry access, so full React production-build execution cannot be asserted here. Domain logic is independently testable.
+## Deployment and releases
 
-## Deployment
+The production `dist/` build is deployed with the CDK app in `cdk/` to a private S3 bucket behind CloudFront, with Route 53 serving `aika.viest.in` and the existing `*.viest.in` certificate. See [cdk/README.md](cdk/README.md) for prerequisites, commands, outputs, and troubleshooting.
 
-The production build is deployed to https://aika.viest.in with the CDK app in
-`cdk/`: a private S3 bucket behind CloudFront, using the existing `*.viest.in`
-certificate (no separate certificate needed). See
-[cdk/README.md](cdk/README.md) for the deploy and day-to-day update workflow
-(`npm run build` followed by `cdk deploy` from `cdk/`).
+AWS deployment/destruction, Git tags, and GitHub releases require separate explicit approval; a push or the `GO!` authorization does not imply them. Future releases should use semantic versions and new `vX.Y.Z` tags without rewriting `v1.0.0`.
 
+## License
+
+MIT — see [LICENSE](LICENSE).

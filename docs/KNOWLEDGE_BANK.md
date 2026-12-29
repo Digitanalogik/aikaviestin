@@ -1,0 +1,140 @@
+# Aika Viestin — Knowledge Bank
+
+> Consolidated from the supplied Gemini 4 Carbon audit and local verification on 2026-12-30. This document is a maintenance reference, not a claim that every finding has been fixed. Re-read the relevant code and tests before acting.
+
+## 1. Identity and current state
+
+- **Product:** Aika Viestin, a local-first timer workspace with Stopwatch, Countdown, Pomodoro, and Intervals modes.
+- **Repository:** `git@github.com:Digitanalogik/aikaviestin.git`, branch `main`.
+- **Live site:** [https://aika.viest.in/](https://aika.viest.in/).
+- **Release:** annotated tag `v1.0.0` and a GitHub release were created at commit `9a5c9ff`.
+- **Runtime:** Node.js `>=22.12.0`, npm, React 19, strict TypeScript, Vite 6, Vitest 5/jsdom, Testing Library, lucide-react, and plain CSS.
+- **Infrastructure:** AWS CDK 2.280; Vite `dist/` is uploaded to a private S3 bucket behind CloudFront with OAC. Route 53 provides the `aika.viest.in` aliases; the existing `*.viest.in` ACM certificate is in `us-east-1`, while the stack runs in `eu-north-1`.
+- **Product boundaries:** no backend, accounts, tracking, or remote timer data. Active sessions and laps are ephemeral; settings, sound preference, and custom presets are local.
+- **Known metadata drift:** the root package is still named `timer-lab` at `0.1.0`, the sidebar shows `v0.1`, the CDK package is `aika-infra` at `1.0.0`, and the Git tag/release is `v1.0.0`. Do not silently “fix” these during an unrelated feature.
+
+## 2. End-to-end mental map
+
+```text
+Browser UI (src/App.tsx)
+  -> src/hooks/useTimer.ts -> src/domain/timer.ts (pure calculations)
+  -> src/domain/storage.ts -> localStorage (timer-lab:v1)
+  -> Web Audio, fullscreen, keyboard, Blob/CSV, and other browser APIs
+
+Vite production build -> dist/ -> CDK BucketDeployment -> private S3
+                                      -> CloudFront + OAC -> Route 53 -> aika.viest.in
+```
+
+The 40 ms loop in `useTimer.ts` is a refresh/settlement schedule, **not** the clock source. Elapsed time always comes from monotonic `performance.now()` values passed into pure domain functions.
+
+## 3. Module and file inventory
+
+| Path                                           | Responsibility and boundary                                                                                                                    |
+| :--------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/domain/timer.ts`                          | Pure types, settings, phase plans, session transitions, elapsed time, laps, and formatting. No React or DOM imports.                           |
+| `src/domain/storage.ts`                        | localStorage adapter, settings normalization, built-in presets, and custom-preset limits.                                                      |
+| `src/hooks/useTimer.ts`                        | React bridge: memoized phases, monotonic sampling, completion settlement, and session reset on plan changes.                                   |
+| `src/App.tsx`                                  | UI shell and browser integration: preferences, presets, audio, shortcuts, fullscreen, CSV export, and layout. Keep calculations in the domain. |
+| `src/styles/app.css`                           | Global visual system and responsive breakpoints at 1150, 850, 680, and 390 px; includes reduced-motion handling.                               |
+| `src/main.tsx`, `index.html`, `vite.config.ts` | React mount, HTML entry, React plugin, and Vitest jsdom configuration.                                                                         |
+| `tests/`                                       | Deterministic domain tests and Testing Library interaction tests.                                                                              |
+| `cdk/bin/aika.ts`                              | CDK entrypoint, context validation, stack environment, domain, certificate, and `dist/` path.                                                  |
+| `cdk/lib/aika-stack.ts`                        | S3 retention/privacy, CloudFront/OAC, bucket deployment, Route 53 aliases, and outputs.                                                        |
+| `cdk/README.md`                                | Infrastructure runbook, deployment commands, outputs, verification, and troubleshooting.                                                       |
+| `docs/KNOWLEDGE_BANK.md`                       | This consolidated architecture, audit, and roadmap reference.                                                                                  |
+| `AGENTS.md`                                    | Concise operational contract for AI agents and human maintainers.                                                                              |
+
+## 4. Domain and persistence invariants
+
+- **Time:** use `performance.now()` and explicit `nowMs` parameters. Never count interval ticks or use `Date.now()` for elapsed time. Catch up correctly after hidden-tab throttling or delays spanning multiple phases.
+- **State:** `idle -> running -> paused -> running` must exclude paused time. Completion clamps elapsed time to the total; remaining time never becomes negative. Reset creates a new session, and completed sessions cannot be restarted through `startSession`.
+- **Boundaries:** an elapsed time exactly at a phase end selects the next phase. Laps are recorded only while running; each split is measured from the previous lap.
+- **Formatting:** Stopwatch uses floor-rounded centiseconds; the primary countdown display uses ceiling seconds. Hours appear only when needed. Preserve tested rounding behavior.
+- **Phase plans:** Stopwatch has no phases. Countdown has one phase and cannot start at zero total duration. Pomodoro alternates focus and breaks, with a long break after the final focus round. Intervals optionally include preparation, then work/rest phases, with no rest after the final work phase.
+- **Settings ranges:** countdown minutes `0..240`, seconds `0..59`; Pomodoro focus `1..120`, short break `1..60`, long break `1..120`, rounds `1..12`; interval prepare `0..600`, work/rest `1..3600`, rounds `1..50`.
+- **Persistence:** retain the legacy key `timer-lab:v1` unless an explicit migration is requested. Persist only `{ settings, soundEnabled, customPresets }`; do not routinely persist active sessions or laps. Normalize malformed input, clone nested objects, cap custom presets at 30, cap names at 40 characters, and force loaded custom presets to `builtIn: false`.
+- **Browser safety:** keep localStorage, audio, fullscreen, keyboard, and download side effects in React/browser layers. Guard unavailable or restricted browser APIs.
+
+## 5. Infrastructure and operational boundaries
+
+- The CDK stack creates a private, encrypted S3 bucket with `RETAIN`, a CloudFront distribution with OAC and HTTPS redirect, optional Route 53 A/AAAA aliases, and deployment outputs.
+- `cdk/bin/aika.ts` expects a production `dist/` build and a certificate context value. The detailed resource IDs and commands live in `cdk/README.md`; do not copy credentials or account-specific identifiers into new documentation.
+- Git authorization and AWS authorization are different. A Git commit/push never implies permission to run `cdk deploy`, `cdk destroy`, cache invalidation, DNS changes, or other AWS mutations.
+- Future versioning should use Semantic Versioning (`MAJOR.MINOR.PATCH`) and `vX.Y.Z` tags. The existing `v1.0.0` tag/release and root package metadata drift are recorded above.
+
+## 6. Audit findings and repair backlog
+
+The supplied audit is a triage list, not a set of completed changes. F-01 was reproduced locally; the remaining items should be revalidated before implementation.
+
+### P0 — release/verification blocker
+
+- **F-01 — numeric setting labels:** the wrapping `<label>` also contains the unit text, so exact queries such as `getByLabelText("Minutes")` fail and screen readers can hear concatenated names. Two of three `app.test.tsx` tests currently fail. Prefer explicit label/unit IDs with `aria-labelledby` and `aria-describedby` (or an equivalent accessible-name fix), preserving click-to-focus behavior.
+
+### P1 — functional, state, and UX findings
+
+| ID   | Finding                                                                                                                                     | Suggested direction                                                                                                     |
+| :--- | :------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------- |
+| F-02 | Controlled number inputs reject clearing the final digit, making editing awkward.                                                           | Keep a transient draft while focused; permit empty input and clamp/restore on blur.                                     |
+| F-03 | Preset/mode actions can bypass the running/paused edit lock and replace unrelated mode settings.                                            | Guard destructive actions while locked; apply only the preset’s mode-specific settings without overwriting other modes. |
+| F-04 | Resetting the session in an effect can briefly evaluate an old session against new phases, causing stale UI or a phantom completion signal. | Use React’s derived-reset pattern or equivalent synchronous plan/session synchronization; test mode/preset transitions. |
+| F-05 | The keyboard handler ignores `R` and `L` while a button has focus after mouse interaction.                                                  | Keep Space’s native button behavior, but allow R/L when focus is on a button rather than a text editing control.        |
+| F-06 | AudioContext creation outside a user gesture can remain suspended on mobile/Safari.                                                         | Unlock a shared context during a user gesture, then resume/schedule alerts safely.                                      |
+| F-07 | The 40 ms interval runs while idle, paused, or completed, causing unnecessary full-tree renders.                                            | Run the refresh loop only while running and settle immediately on visibility changes.                                   |
+
+### P2 — accessibility, performance, and infrastructure hardening
+
+- **F-08:** correct the Stopwatch caption, add mobile-nav `type`/`aria-expanded`/Escape/inert behavior, and either render or remove the unused mode description metadata.
+- **F-09:** consider a favicon and offline PWA support, explicit S3 cache/error-response behavior, a self-only CSP, and a pre-deploy guard that verifies a fresh `dist/index.html`. AWS identifiers in the existing runbook are operational metadata, not secrets to copy into new docs; retain appropriate billing and IAM guardrails.
+
+### P3 — documentation and maintainability debt
+
+- **F-10:** the original agent guide predates the CDK app; the original README contained obsolete benchmark/offline notes; root package/version/sidebar/tag metadata diverges; CSS uses many hardcoded colors; Prettier is unpinned and an ESLint directive exists without ESLint. The documentation updates in this change address the guide/README drift, but code and metadata alignment remain separate tasks.
+
+## 7. Proposed agent and CI improvements
+
+These are recommendations from the audit, **not commands or architecture that currently exist**:
+
+- Add a pinned Prettier dependency and `.prettierignore`; add `format`, `format:check`, `check:cdk`, and a deterministic `verify` script.
+- Add CI that installs root and CDK dependencies and runs formatting, both typechecks, tests, and the production build.
+- Consider thin browser adapters (`audio`, `csv`) and smaller UI components to reduce the size of `App.tsx` and make independent changes safer.
+- Introduce semantic CSS custom properties instead of adding more unrelated hex literals.
+- Expand storage/hook/app tests and add CDK assertions for privacy, retention, OAC, HTTPS, and security headers.
+
+## 8. Execution roadmap
+
+1. **Baseline repair:** resolve F-01 first, then triage F-02 through F-07; calibrate docs and formatting. Do not claim a green suite until `npm test` passes.
+2. **Agent and CI architecture:** add the proposed verification gate, CI, test coverage, component/adapter boundaries, and design tokens.
+3. **Human UX and infrastructure polish:** consider dynamic titles, wake lock, favicon/PWA, richer audio/notifications, shareable preset links, lap insights, cache/CSP hardening, and stale-build protection.
+
+## 9. Candidate human features — require a product decision
+
+The audit also suggests dynamic browser titles, screen wake lock during active sessions, an installable offline PWA and favicon, richer audio cues and optional notifications, shareable stateless preset URLs, preset summaries, best/slowest lap badges, and optional phase skip or `+1 min` controls. These are ideas, not approved requirements. Specify behavior, accessibility, persistence, and tests before implementing them.
+
+## 10. House rules for adding features
+
+1. Read `AGENTS.md`, this knowledge bank, the relevant source, and its tests before editing.
+2. Preserve the local-first/no-backend boundary and the timer/storage invariants unless the user explicitly requests a migration or behavior change.
+3. Keep timing calculations pure and deterministic; keep browser side effects in React/browser adapters rather than the domain.
+4. Make the smallest coherent change, use existing dependencies and conventions, and add regression tests for new behavior and edge cases.
+5. Preserve accessible names and keyboard behavior, responsive layouts, focus styles, and reduced-motion support.
+6. Update relevant documentation when architecture, commands, storage, or operational boundaries change. Do not leave benchmark instructions or unverified claims presented as current facts.
+7. Treat audit items and roadmap ideas as proposals until a maintainer approves the work. Do not deploy or release a fix merely because it was recorded here.
+8. Never commit generated dependencies, build output, context output, or secrets. Review the diff before any authorized Git operation.
+
+## 11. Verification and release/deployment runbook
+
+From the repository root:
+
+```bash
+npm run check                 # strict application TypeScript
+npm test                      # Vitest domain and UI tests
+npm run build                 # typecheck + Vite production build
+npm run preview               # optional local production preview
+npx --yes prettier --check . # formatting; Prettier is not yet pinned
+
+cd cdk && npm run typecheck   # CDK TypeScript
+```
+
+The audit snapshot found typechecks and the production build passing, but `npm test` passing only 12 of 14 tests because of F-01; Prettier also flagged `README.md` and `cdk/bin/aika.ts`. Re-run all checks after changes and report failures honestly. There is no current `npm run verify` script or CI workflow.
+
+For a real AWS update, follow `cdk/README.md` and require separate explicit approval: build fresh `dist/`, review `cdk synth`/`cdk diff`, deploy, and verify the public site. A tag, GitHub release, force-push, history rewrite, or AWS deployment/destruction is never implied by `GO!`.
