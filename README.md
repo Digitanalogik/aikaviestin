@@ -48,3 +48,12 @@ The UI's 40 ms interval is a **refresh schedule, not the source of time**. The d
 ## Offline verification note
 
 Source is supplied with npm manifests; dependencies must be installed from an npm registry on a networked machine. The reference artifact was authored in an environment without npm registry access, so full React production-build execution cannot be asserted here. Domain logic is independently testable.
+
+## Deployment
+
+The production build is deployed to https://aika.viest.in with the CDK app in
+`cdk/`: a private S3 bucket behind CloudFront, using the existing `*.viest.in`
+certificate (no separate certificate needed). See
+[cdk/README.md](cdk/README.md) for the deploy and day-to-day update workflow
+(`npm run build` followed by `cdk deploy` from `cdk/`).
+

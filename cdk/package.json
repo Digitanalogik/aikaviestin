@@ -1,0 +1,25 @@
+{
+  "name": "aika-infra",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CDK app: HTTPS for Aika Viestin via CloudFront + the existing *.viest.in ACM certificate for aika.viest.in",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "synth": "cdk synth",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy",
+    "destroy": "cdk destroy"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.280.0",
+    "constructs": "10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "5.9.3"
+  }
+}
