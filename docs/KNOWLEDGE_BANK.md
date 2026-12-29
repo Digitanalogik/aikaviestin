@@ -1,6 +1,6 @@
 # Aika Viestin — Knowledge Bank
 
-> Consolidated from the supplied Gemini 4 Carbon audit and local verification on 2026-12-30. This document is a maintenance reference, not a claim that every finding has been fixed. Re-read the relevant code and tests before acting.
+> Consolidated from the supplied Gemini 4 Carbon audit and local verification on 2026-12-30. This document is a maintenance reference, not a claim that every finding has been fixed. Re-read the relevant code and tests before acting. For forward-looking development, backlog, and delivery principles, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## 1. Identity and current state
 

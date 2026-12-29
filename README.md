@@ -4,7 +4,7 @@ A local-first, responsive timer app with four modes: **Stopwatch**, **Countdown*
 
 **Live site:** [https://aika.viest.in/](https://aika.viest.in/)
 
-**Documentation:** [Knowledge bank](docs/KNOWLEDGE_BANK.md) · [Agent and maintainer house rules](AGENTS.md) · [CDK runbook](cdk/README.md)
+**Documentation:** [Knowledge bank](docs/KNOWLEDGE_BANK.md) · [Development & delivery principles](docs/DEVELOPMENT.md) · [Agent and maintainer house rules](AGENTS.md) · [CDK runbook](cdk/README.md)
 
 ## Quick start
 

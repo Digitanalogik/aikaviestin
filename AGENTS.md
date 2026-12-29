@@ -4,7 +4,7 @@
 
 Aika Viestin is a local-first, responsive single-page app with four modes: Stopwatch, Countdown, Pomodoro, and Intervals. The live site is `https://aika.viest.in/`. It uses React, TypeScript, Vite, plain CSS, and browser APIs; there is no backend, account system, tracking, or remote data source. Active timers and laps are deliberately not restored after a reload, while settings, sound preference, and custom presets are persisted locally.
 
-Read [docs/KNOWLEDGE_BANK.md](docs/KNOWLEDGE_BANK.md) for the detailed mental map, audit findings, candidate features, and roadmap. Read [cdk/README.md](cdk/README.md) before infrastructure work.
+Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical audit, [docs/KNOWLEDGE_BANK.md](docs/KNOWLEDGE_BANK.md) for the curated architecture reference, and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for future development, backlog, and delivery policy. Read [cdk/README.md](cdk/README.md) before infrastructure work.
 
 ## Stack and commands
 
@@ -28,7 +28,9 @@ Read [docs/KNOWLEDGE_BANK.md](docs/KNOWLEDGE_BANK.md) for the detailed mental ma
 - `cdk/lib/aika-stack.ts`: private retained S3, CloudFront/OAC, bucket deployment, Route 53 aliases, and outputs.
 - `cdk/cdk.json` and `cdk/cdk.context.json`: CDK context and deployment configuration. The context cache is intentionally tracked; review it before changes.
 - `cdk/README.md`: infrastructure runbook and deployed-resource/debugging reference.
+- `docs/carbon_mental_map.md`: historical audit snapshot; revalidate findings before acting on them.
 - `docs/KNOWLEDGE_BANK.md`: durable architecture, audit, and feature-roadmap reference.
+- `docs/DEVELOPMENT.md`: forward-looking development principles, backlog policy, roadmap gates, and proposed release-only CI/CD delivery model.
 
 ## Timing and behavior invariants
 
@@ -58,15 +60,15 @@ Read [docs/KNOWLEDGE_BANK.md](docs/KNOWLEDGE_BANK.md) for the detailed mental ma
 
 - Preserve the local-first/no-backend boundary and the timing, phase, formatting, and persistence invariants above unless the user explicitly requests a behavior change or storage migration.
 - Keep timing calculations in pure domain functions and browser side effects in React/browser layers. Do not add UI-side timekeeping or a new state manager by accident.
-- Treat the audit findings and roadmap in `docs/KNOWLEDGE_BANK.md` as proposals, not automatic instructions. Implement a finding only when requested or approved, and add regression coverage for the behavior.
+- Treat the audit findings and roadmap in `docs/KNOWLEDGE_BANK.md` and the delivery policy in `docs/DEVELOPMENT.md` as proposals, not automatic instructions. Implement a finding only when requested or approved, and add regression coverage for the behavior.
 - Make the smallest coherent change, follow existing functional-component/hook and strict-TypeScript conventions, and preserve accessible labels, keyboard behavior, responsive layouts, focus styles, and reduced-motion support.
 - Update relevant documentation when architecture, commands, storage, deployment, or operational boundaries change. Do not present unverified audit claims as completed fixes.
 
 ## GitHub and `GO!` authorization
 
 - GitHub is configured as `origin`: `git@github.com:Digitanalogik/aikaviestin.git` (SSH). The repository is currently on `main`.
-- The exact phrase `GO!` authorizes staging the intended modified, deleted, and newly added project files, committing them, and pushing that commit to `origin main`. Any other branch or remote requires separate explicit approval. Review status and diff first; use `git add -A` only after excluding generated dependencies, build output, context output, and secrets.
-- Use a concise, descriptive commit message that identifies the substantive change, such as `docs: add Aika Viestin maintenance guide`, rather than `update`.
+- The exact phrase `GO!` is shorthand for: **stage every modified project file, including newly added and deleted files; commit them with a compact, informative description; and push to `origin` (currently `origin main`)**. Any other branch or remote requires separate explicit approval. Review status and diff first; use `git add -A` only after excluding generated dependencies, build output, context output, and secrets.
+- Use a compact, informative commit message that identifies the substantive change, such as `docs: add Aika Viestin maintenance guide`, rather than `update`.
 - `GO!` does **not** authorize force-pushing, history rewrites, pushing another remote/branch, creating or moving tags, publishing releases, or any AWS operation. Those require separate explicit approval. If there are no changes, do not create an empty commit.
 - After a successful push, report the commit hash and destination. If the push fails, report the error and leave the commit local rather than attempting a destructive recovery.
 
@@ -74,6 +76,7 @@ Read [docs/KNOWLEDGE_BANK.md](docs/KNOWLEDGE_BANK.md) for the detailed mental ma
 
 - Git permission and production deployment permission are independent. Never infer permission for `cdk deploy`, `cdk destroy`, cache invalidation, DNS changes, or other AWS mutations from `GO!`.
 - For an explicitly approved AWS update, follow `cdk/README.md`: create a fresh production build, inspect synth/diff, deploy, and verify the site. Never deploy merely to publish a commit.
+- Follow `docs/DEVELOPMENT.md` for the proposed release-only GitHub Actions design and backlog roadmap. No workflow is currently active; a push or release event must not bypass the documented production approval and AWS authorization gates.
 - The `v1.0.0` tag and GitHub release already exist. Do not rewrite them or silently change versions; use a subsequent semantic-version release when explicitly requested.
 
 ## Change workflow
