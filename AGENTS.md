@@ -49,7 +49,7 @@ Aika Viestin is a local-first, responsive single-page app with four modes: Stopw
 
 ## GitHub and `GO!` authorization
 
-- GitHub is already configured as the `origin` remote: `git@github.com:Digitanalogik/timer.git` (SSH). The repository is currently on `main`; push to `origin main` unless the user specifies a different branch.
+- GitHub is already configured as the `origin` remote: `git@github.com:Digitanalogik/aikaviestin.git` (SSH). The repository is currently on `main`; push to `origin main` unless the user specifies a different branch.
 - The exact phrase `GO!` is explicit permission to stage every modified, deleted, and newly added project file, commit the changes, and push the commit to `origin`. Review the status and diff first, use `git add -A`, and exclude generated dependencies, build output, and secrets.
 - Use a concise, descriptive commit message that identifies the substantive change, such as `docs: rebrand to Aika Viestin`, rather than a vague label such as `update`.
 - Do not force-push, rewrite history, or push to another remote or branch without separate explicit approval. If there are no changes, do not create an empty commit.
