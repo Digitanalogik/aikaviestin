@@ -1,6 +1,10 @@
-# Timer Lab — reference implementation (React + TypeScript)
+# Aika Viestin
 
-A local-first, responsive timer app with four modes: **Stopwatch**, **Countdown**, **Pomodoro**, and **Intervals**. This is a functional reference prototype intended to inform a specification-driven autonomous coding benchmark.
+A local-first, responsive timer app with four modes: **Stopwatch**, **Countdown**, **Pomodoro**, and **Intervals**.
+
+**Deployment target:** [aika.viest.in](https://aika.viest.in)
+
+This is a functional reference prototype intended to inform a specification-driven autonomous coding benchmark.
 
 ## Run
 

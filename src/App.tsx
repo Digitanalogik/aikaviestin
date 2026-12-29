@@ -286,7 +286,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = "timer-lab-laps.csv";
+    anchor.download = "aika-viestin-laps.csv";
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -357,7 +357,7 @@ export default function App() {
           </span>
           <div>
             <strong>
-              TIMER<span>LAB</span>
+              AIKA <span>VIESTIN</span>
             </strong>
             <small>YOUR TIME, ENGINEERED</small>
           </div>
@@ -950,7 +950,7 @@ export default function App() {
             </section>
           </div>
           <footer className="app-footer">
-            <span>TIMER LAB © 2026 · BUILT FOR FOCUS</span>
+            <span>AIKA VIESTIN © 2026 · BUILT FOR FOCUS</span>
             <span>
               MADE TO BE TESTED <span className="footer-sparkle">✳</span>
             </span>

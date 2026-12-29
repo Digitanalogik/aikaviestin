@@ -2,7 +2,7 @@
 
 ## Project overview
 
-Timer Lab is a local-first, responsive single-page app with four modes: Stopwatch, Countdown, Pomodoro, and Intervals. It uses React, TypeScript, Vite, plain CSS, and browser APIs; there is no backend, account system, or remote data source. Active timers and laps are deliberately not restored after a reload, while settings, sound preference, and custom presets are persisted locally.
+Aika Viestin is a local-first, responsive single-page app with four modes: Stopwatch, Countdown, Pomodoro, and Intervals. Its deployment target is `https://aika.viest.in`. It uses React, TypeScript, Vite, plain CSS, and browser APIs; there is no backend, account system, or remote data source. Active timers and laps are deliberately not restored after a reload, while settings, sound preference, and custom presets are persisted locally.
 
 ## Stack and commands
 
@@ -35,7 +35,7 @@ Timer Lab is a local-first, responsive single-page app with four modes: Stopwatc
 
 ## Persistence and browser safety
 
-- The storage key is `timer-lab:v1`. Persist only `settings`, `soundEnabled`, and `customPresets`; do not persist an active session or laps as part of a routine change.
+- The legacy storage key is `timer-lab:v1`; retain it for compatibility with existing preferences unless a migration is explicitly requested. Persist only `settings`, `soundEnabled`, and `customPresets`; do not persist an active session or laps as part of a routine change.
 - Normalize untrusted stored values and fall back safely when storage or JSON parsing fails. Custom presets are limited to 30 entries and names to 40 characters; built-in presets are not user-editable.
 - Clone settings/preset objects when copying them so nested values are not shared accidentally.
 - Keep localStorage, audio, fullscreen, keyboard, and download behavior in the React/browser layers. Browser APIs may be unavailable or restricted, so retain the existing guarded error handling.
@@ -46,6 +46,14 @@ Timer Lab is a local-first, responsive single-page app with four modes: Stopwatc
 - Prefer small, pure domain functions and explicit types over adding UI-side timer logic. Use the existing dependencies and naming conventions.
 - Test exact boundaries, pause/resume, background catch-up, completion clamping, formatting, phase ordering, malformed storage, and user interactions. Use explicit timestamps rather than real-time sleeps.
 - Preserve accessible labels, roles, live regions, keyboard behavior, responsive layouts, and reduced-motion handling when changing the UI.
+
+## GitHub and `GO!` authorization
+
+- GitHub is already configured as the `origin` remote: `git@github.com:Digitanalogik/timer.git` (SSH). The repository is currently on `main`; push to `origin main` unless the user specifies a different branch.
+- The exact phrase `GO!` is explicit permission to stage every modified, deleted, and newly added project file, commit the changes, and push the commit to `origin`. Review the status and diff first, use `git add -A`, and exclude generated dependencies, build output, and secrets.
+- Use a concise, descriptive commit message that identifies the substantive change, such as `docs: rebrand to Aika Viestin`, rather than a vague label such as `update`.
+- Do not force-push, rewrite history, or push to another remote or branch without separate explicit approval. If there are no changes, do not create an empty commit.
+- After a successful push, report the commit hash and destination. If the push fails, report the error and leave the commit local rather than attempting a destructive recovery.
 
 ## Change workflow
 

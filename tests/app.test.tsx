@@ -7,7 +7,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe("Timer Lab user interactions", () => {
+describe("Aika Viestin user interactions", () => {
   it("can switch modes and shows their configuration", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Countdown" }));
