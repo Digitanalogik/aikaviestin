@@ -1,11 +1,24 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import * as audioAdapter from "../src/adapters/audio";
 import App from "../src/App";
+import { parseLocalTimestamp } from "../src/domain/timer";
 import { MODES } from "../src/modes";
 
 beforeEach(() => {
   cleanup();
   localStorage.clear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("Aika Viestin user interactions", () => {
@@ -24,6 +37,91 @@ describe("Aika Viestin user interactions", () => {
     expect(screen.getByLabelText("Focus rounds")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Intervals" }));
     expect(screen.getByLabelText("Prepare")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Timestamp" }));
+    expect(screen.getByLabelText("Event name")).toBeTruthy();
+    expect(screen.getByLabelText("Target date & time")).toBeTruthy();
+  });
+
+  it("supports live Timestamp mode with quick holiday targets and countdown breakdown", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Timestamp" }));
+    expect(screen.getByText("Countdown breakdown")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next Christmas" }));
+    const labelInput = screen.getByLabelText("Event name") as HTMLInputElement;
+    const targetInput = screen.getByLabelText(
+      "Target date & time",
+    ) as HTMLInputElement;
+    expect(labelInput.value).toMatch(/^Christmas \d{4}$/);
+    expect(targetInput.value).toMatch(/^\d{4}-12-25T00:00$/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Next New Year" }));
+    expect(labelInput.value).toMatch(/^New Year \d{4}$/);
+    expect(targetInput.value).toMatch(/^\d{4}-01-01T00:00$/);
+  });
+
+  it("preserves last valid persisted timestamp and blocks saving presets on invalid draft", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Timestamp" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next Christmas" }));
+
+    const targetInput = screen.getByLabelText(
+      "Target date & time",
+    ) as HTMLInputElement;
+    const validChristmasIso = targetInput.value;
+    expect(validChristmasIso).toMatch(/^\d{4}-12-25T00:00$/);
+
+    // Clearing the input shows an alert, preserves localStorage, and blocks saving a corrupt preset
+    fireEvent.change(targetInput, { target: { value: "" } });
+    expect(screen.getByRole("alert").textContent).toContain("valid target");
+
+    const stored = JSON.parse(localStorage.getItem("timer-lab:v1") ?? "{}");
+    expect(stored.settings.timestamp.targetIso).toBe(validChristmasIso);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save custom preset" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Preset name" }), {
+      target: { value: "Broken Christmas" },
+    });
+    const saveBtn = screen.getByRole("button", {
+      name: "Save",
+    }) as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+  });
+
+  it("chimes exactly once on live timestamp expiry and stays silent on inactive expiry or past edits", () => {
+    const targetIso = "2027-01-01T00:00";
+    const targetMs = parseLocalTimestamp(targetIso)!;
+    let now = targetMs - 2000;
+    vi.useFakeTimers();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const signalSpy = vi
+      .spyOn(audioAdapter, "playPhaseSignal")
+      .mockImplementation(() => {});
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Timestamp" }));
+    // Switch away to Stopwatch and let the target expire while inactive
+    fireEvent.click(screen.getByRole("button", { name: "Stopwatch" }));
+    now = targetMs + 5000;
+    fireEvent.click(screen.getByRole("button", { name: "Timestamp" }));
+    expect(signalSpy).not.toHaveBeenCalled();
+
+    // Replacing an expired target with another past target stays silent
+    const targetInput = screen.getByLabelText("Target date & time");
+    fireEvent.change(targetInput, { target: { value: "2025-01-01T00:00" } });
+    expect(signalSpy).not.toHaveBeenCalled();
+
+    // Genuine live expiry chimes exactly once
+    now = targetMs - 1000;
+    fireEvent.change(targetInput, { target: { value: targetIso } });
+    expect(signalSpy).not.toHaveBeenCalled();
+
+    act(() => {
+      now = targetMs;
+      vi.advanceTimersByTime(250);
+    });
+    expect(signalSpy).toHaveBeenCalledTimes(1);
+    expect(signalSpy).toHaveBeenCalledWith(true);
   });
 
   it("disables countdown start and blocks Space when duration is zero", () => {

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Aika Viestin",
   "short_name": "Aika Viestin",
-  "description": "A fast, local-first timer workspace with Stopwatch, Countdown, Pomodoro, and Intervals modes. No accounts, no tracking — works offline in any modern browser.",
+  "description": "A fast, local-first timer workspace with Stopwatch, Countdown, Pomodoro, Intervals, and Timestamp modes. No accounts, no tracking — works offline in any modern browser.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

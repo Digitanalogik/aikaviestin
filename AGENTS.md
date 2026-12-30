@@ -2,7 +2,7 @@
 
 ## Project identity and scope
 
-Aika Viestin is a local-first, responsive single-page app with four modes: Stopwatch, Countdown, Pomodoro, and Intervals. The live site is `https://aika.viest.in/`. It uses React, TypeScript, Vite, plain CSS, and browser APIs; there is no backend, account system, tracking, or remote data source. Active timers and laps are deliberately not restored after a reload, while settings, sound preference, and custom presets are persisted locally.
+Aika Viestin is a local-first, responsive single-page app with five modes: Stopwatch, Countdown, Pomodoro, Intervals, and Timestamp (time remaining to a target date/time). The live site is `https://aika.viest.in/`. It uses React, TypeScript, Vite, plain CSS, and browser APIs; there is no backend, account system, tracking, or remote data source. Active duration timers and laps are deliberately not restored after a reload, while settings (including target timestamp), sound preference, and custom presets are persisted locally.
 
 Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical audit, [docs/KNOWLEDGE_BANK.md](docs/KNOWLEDGE_BANK.md) for the curated architecture reference, [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for future development, backlog, and delivery policy, and [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md) for parallel worktree orchestration. Read [cdk/README.md](cdk/README.md) before infrastructure work.
 
@@ -18,7 +18,8 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 ## Architecture and file map
 
 - `src/domain/timer.ts`: pure timer domain model. Keep React and DOM dependencies out of this file. It owns timer types, settings, phase construction, elapsed-time calculations, state transitions, laps, and time formatting.
-- `src/hooks/useTimer.ts`: React integration for the domain. It samples `performance.now()`, settles completed sessions, and resets the session when the mode or phase plan changes.
+- `src/hooks/useTimer.ts`: React integration for the four monotonic duration modes. It samples `performance.now()`, settles completed sessions, and resets synchronously when the mode or phase plan changes.
+- `src/hooks/useTimestampTimer.ts`: React integration for Timestamp mode. It samples `Date.now()` while active and running (stopping automatically once reached) and passes explicit `nowEpochMs` into pure `viewTimestamp`.
 - `src/domain/storage.ts`: localStorage persistence, settings normalization, built-in presets, and custom-preset validation.
 - `src/App.tsx`: thin UI state coordinator wiring `useTimer`, preferences, keyboard shortcuts, sound effects, and panel components. Keep timer calculations in the domain rather than adding them here.
 - `src/modes.ts`: mode metadata and phase-kind display labels.
@@ -39,13 +40,13 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - `cdk/README.md`: infrastructure runbook and deployed-resource/debugging reference.
 - `docs/carbon_mental_map.md`: historical audit snapshot; revalidate findings before acting on them.
 - `docs/KNOWLEDGE_BANK.md`: durable architecture, audit, and feature-roadmap reference.
-- `docs/DEVELOPMENT.md`: forward-looking development principles, roadmap, approved backlog (including the decided **Time Remaining to Timestamp** feature, not yet implemented), and live release-only CI/CD delivery model.
+- `docs/DEVELOPMENT.md`: forward-looking development principles, roadmap, backlog, and live release-only CI/CD delivery model.
 - `docs/ORCHESTRATION.md` and `docs/templates/worker-brief.md`: parallel worktree orchestration protocol, file-ownership leases, and worker handoff template.
 
 ## Timing and behavior invariants
 
-- Use `performance.now()` for elapsed time. The 40 ms interval in `useTimer` is only a refresh/settlement schedule, never the source of elapsed time; it must catch up after background-tab throttling or a delay spanning several phases.
-- Keep domain calculations in milliseconds and pass an explicit `nowMs` into pure functions so tests remain deterministic. Do not substitute `Date.now()` or count interval ticks.
+- Use `performance.now()` for elapsed time in duration modes (`stopwatch`, `countdown`, `pomodoro`, `intervals`). The 40 ms interval in `useTimer` is only a refresh/settlement schedule, never the source of elapsed time; it must catch up after background-tab throttling or a delay spanning several phases.
+- Keep domain calculations in milliseconds and pass an explicit `nowMs` (or explicit `nowEpochMs` for wall-clock Timestamp mode) into pure functions so tests remain deterministic. Never call `Date.now()` or `performance.now()` inside `src/domain/timer.ts`, and never count interval ticks.
 - `viewTimer` derives the current phase from elapsed time. Exact phase boundaries select the next phase, elapsed time is clamped at completion, and remaining time never becomes negative.
 - Starting, pausing, and resuming must exclude paused time. Completed sessions cannot be restarted through `startSession`; reset creates a new session. Laps are recorded only while running, with each split measured from the previous lap.
 - Stopwatch has no phase plan and displays centiseconds using floor rounding. The primary countdown display uses ceiling seconds and must never show a negative duration. Preserve the existing hour/minute/second formatting behavior.
@@ -93,7 +94,7 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - Git permission and production deployment permission are independent. Never infer permission for `cdk deploy`, `cdk destroy`, cache invalidation, DNS changes, or other AWS mutations from `GO!`.
 - For an explicitly approved AWS update, follow `cdk/README.md`: create a fresh production build, inspect synth/diff, deploy, and verify the site. Never deploy merely to publish a commit.
 - `.github/workflows/ci.yml` runs verification on pushes and PRs without AWS credentials. `.github/workflows/release.yml` runs only on published GitHub releases and requires manual approval in the `production` GitHub Environment plus the deployed OIDC role; ordinary pushes never deploy to AWS.
-- Published tags and GitHub releases (`v1.0.0`, `v1.1.0`, `v1.1.1`) already exist. Do not rewrite them or silently change versions; use a subsequent semantic-version release when explicitly requested.
+- Published tags and GitHub releases (`v1.0.0`, `v1.1.0`, `v1.1.1`, `v1.2.0`) must not be rewritten or silently changed; use a subsequent semantic-version release when explicitly requested.
 
 ## Change workflow
 

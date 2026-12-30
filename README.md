@@ -1,6 +1,6 @@
 # Aika Viestin
 
-A local-first, responsive timer app with four modes: **Stopwatch**, **Countdown**, **Pomodoro**, and **Intervals**.
+A local-first, responsive timer app with five modes: **Stopwatch**, **Countdown**, **Pomodoro**, **Intervals**, and **Timestamp**.
 
 **Live site:** [https://aika.viest.in/](https://aika.viest.in/)
 
@@ -37,8 +37,9 @@ For CDK typechecking, run `cd cdk && npm run typecheck` after installing the CDK
 - Countdown: configurable minutes and seconds with completion alert.
 - Pomodoro: `N` focus sessions, short breaks between rounds, and a long break after the final round; phases advance automatically.
 - Intervals: optional preparation, `N` work phases, and recovery between rounds, with no rest after the final work phase.
-- Monotonic `performance.now()` timekeeping so hidden-tab throttling does not accumulate clock drift.
-- Three bundled presets plus custom presets, with settings and preferences persisted in `localStorage`.
+- Timestamp: live wall-clock countdown to any target date and time (such as New Year 2027 or Christmas 2027) with quick targets, multi-day breakdown, and completion alert.
+- Monotonic `performance.now()` timekeeping for duration modes so hidden-tab throttling does not accumulate clock drift, plus pure `nowEpochMs` wall-clock calculations for Timestamp mode.
+- Four bundled presets plus custom presets, with settings and preferences persisted in `localStorage`.
 - Sound toggle, fullscreen, responsive layout, keyboard shortcuts (`Space`, `R`, `L`), custom SVG favicon, and installable offline-first PWA support (`manifest.webmanifest` + build-time precaching Service Worker).
 - Active timers and laps are deliberately **not** restored after reload; settings, sound preference, and custom presets are restored.
 
@@ -48,17 +49,17 @@ For CDK typechecking, run `cd cdk && npm run typecheck` after installing the CDK
 
 The UI's 40 ms interval is a **refresh schedule, not the source of time**. The domain engine derives the current phase from elapsed monotonic milliseconds, including when several phases elapse between refreshes. Keep new timing logic in the domain and browser side effects in the React/browser layers.
 
-The [knowledge bank](docs/KNOWLEDGE_BANK.md) records phase rules, persistence constraints, resolved fixes, and future roadmap proposals. Package metadata (`aika-viestin@1.1.1`), infrastructure (`aika-infra@1.1.1`), and the UI version badge (`v1.1.1`) are aligned for the `v1.1.1` release, while `localStorage` intentionally retains the `timer-lab:v1` compatibility key so existing users keep their saved settings and presets.
+The [knowledge bank](docs/KNOWLEDGE_BANK.md) records phase rules, persistence constraints, resolved fixes, and future roadmap proposals. Package metadata (`aika-viestin@1.2.0`), infrastructure (`aika-infra@1.2.0`), and the UI version badge (`v1.2.0`) are aligned for the `v1.2.0` release, while `localStorage` intentionally retains the `timer-lab:v1` compatibility key so existing users keep their saved settings and presets.
 
 ## Known status and maintenance
 
-All P0–P1 and P3 audit items (`F-01`–`F-08`, `F-10`) are resolved and live in `v1.1.1`, with `npm run verify` checking Prettier formatting, application and CDK TypeScript, Vitest (`40` tests), CDK assertions (`2` tests), and the Vite production build. It has been decided to add one new feature to **Aika Viestin** — a **Time Remaining to Timestamp** countdown mode (e.g., time until New Year 2027 or Christmas 2027, not yet implemented); see [DEVELOPMENT.md](docs/DEVELOPMENT.md#7-active-backlog--approved-next-work-post-v111) and the [knowledge bank](docs/KNOWLEDGE_BANK.md).
+All P0–P1 and P3 audit items (`F-01`–`F-08`, `F-10`) are resolved, and **Time Remaining to Timestamp** mode ships in **`v1.2.0`** with deterministic domain, hook, storage, and UI tests (`52` Vitest + `2` CDK tests). `npm run verify` checks Prettier formatting, application and CDK TypeScript, Vitest, CDK assertions, and the Vite production build. See [DEVELOPMENT.md](docs/DEVELOPMENT.md) and the [knowledge bank](docs/KNOWLEDGE_BANK.md) for the roadmap and remaining platform hardening proposals (`F-09`).
 
 ## Deployment and releases
 
 The production `dist/` build is deployed live to **https://aika.viest.in/** via the CDK stack in `cdk/` (private S3 bucket + CloudFront OAC + Route 53 + existing `*.viest.in` ACM certificate) and automated release-only GitHub Actions OIDC synchronization (`.github/workflows/release.yml`, gated by required approval in the `production` GitHub Environment). See [cdk/README.md](cdk/README.md) for infrastructure setup, outputs, and troubleshooting.
 
-AWS deployment/destruction, Git tags, and GitHub releases require separate explicit approval; a push or the `GO!` authorization does not imply them. Future releases should use semantic versions and new `vX.Y.Z` tags without rewriting published releases (`v1.0.0`, `v1.1.0`, `v1.1.1`).
+AWS deployment/destruction, Git tags, and GitHub releases require separate explicit approval; a push or the `GO!` authorization does not imply them. Future releases should use semantic versions and new `vX.Y.Z` tags without rewriting published releases (`v1.0.0`, `v1.1.0`, `v1.1.1`, `v1.2.0`).
 
 ## License
 

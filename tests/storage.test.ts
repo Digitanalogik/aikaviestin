@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyPresetSettings,
   BUILT_IN_PRESETS,
+  getBuiltInPresets,
   loadPreferences,
   normalizeSettings,
   savePreferences,
@@ -25,6 +26,57 @@ describe("persisted settings normalization", () => {
     expect(config.intervals.rounds).toBe(8);
     expect(config.intervals.workSeconds).toBe(15);
     expect(config.pomodoro.rounds).toBe(4);
+    expect(config.timestamp).toEqual(DEFAULT_SETTINGS.timestamp);
+  });
+
+  it("repairs invalid timestamp targets and applies timestamp presets without clobbering other modes", () => {
+    const repaired = normalizeSettings({
+      timestamp: { targetIso: "2027-02-30T00:00", label: "x".repeat(60) },
+    });
+    expect(repaired.timestamp.targetIso).toBe(
+      DEFAULT_SETTINGS.timestamp.targetIso,
+    );
+    expect(repaired.timestamp.label).toHaveLength(40);
+
+    const current = structuredClone(DEFAULT_SETTINGS);
+    current.pomodoro.focusMinutes = 50;
+    const xmasPreset: Preset = {
+      id: "xmas-2027",
+      name: "Christmas 2027",
+      mode: "timestamp",
+      settings: {
+        ...structuredClone(DEFAULT_SETTINGS),
+        timestamp: {
+          targetIso: "2027-12-25T00:00",
+          label: "Christmas 2027",
+        },
+      },
+    };
+    const next = applyPresetSettings(current, xmasPreset);
+    expect(next.timestamp.targetIso).toBe("2027-12-25T00:00");
+    expect(next.timestamp.label).toBe("Christmas 2027");
+    expect(next.pomodoro.focusMinutes).toBe(50);
+
+    const withOffset = normalizeSettings({
+      timestamp: {
+        targetIso: "2027-10-31T03:30:00+02:00",
+        label: "DST target",
+      },
+    });
+    expect(withOffset.timestamp.targetIso).toBe("2027-10-31T03:30:00+02:00");
+
+    const builtIns2026 = getBuiltInPresets(
+      new Date(2026, 11, 30, 12, 0, 0).getTime(),
+    );
+    const builtIns2027 = getBuiltInPresets(
+      new Date(2027, 0, 2, 12, 0, 0).getTime(),
+    );
+    expect(
+      builtIns2026.find((p) => p.id === "next-new-year")?.settings.timestamp,
+    ).toEqual({ targetIso: "2027-01-01T00:00", label: "New Year 2027" });
+    expect(
+      builtIns2027.find((p) => p.id === "next-new-year")?.settings.timestamp,
+    ).toEqual({ targetIso: "2028-01-01T00:00", label: "New Year 2028" });
   });
 });
 

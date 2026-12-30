@@ -1,4 +1,10 @@
-import { DEFAULT_SETTINGS, type TimerMode, type TimerSettings } from "./timer";
+import {
+  DEFAULT_SETTINGS,
+  nextNewYearTarget,
+  parseLocalTimestamp,
+  type TimerMode,
+  type TimerSettings,
+} from "./timer";
 
 export interface Preset {
   id: string;
@@ -48,6 +54,18 @@ export function normalizeSettings(input: unknown): TimerSettings {
   const iv = (
     v.intervals && typeof v.intervals === "object" ? v.intervals : {}
   ) as Record<string, unknown>;
+  const ts = (
+    v.timestamp && typeof v.timestamp === "object" ? v.timestamp : {}
+  ) as Record<string, unknown>;
+  const rawTargetIso =
+    typeof ts.targetIso === "string" &&
+    parseLocalTimestamp(ts.targetIso) !== null
+      ? ts.targetIso.trim()
+      : DEFAULT_SETTINGS.timestamp.targetIso;
+  const rawLabel =
+    typeof ts.label === "string"
+      ? ts.label.trim().slice(0, 40)
+      : DEFAULT_SETTINGS.timestamp.label;
   return {
     countdown: {
       minutes: finiteInteger(
@@ -110,6 +128,10 @@ export function normalizeSettings(input: unknown): TimerSettings {
         50,
       ),
     },
+    timestamp: {
+      targetIso: rawTargetIso,
+      label: rawLabel,
+    },
   };
 }
 
@@ -129,9 +151,13 @@ export function loadPreferences(): PersistedPreferences {
               typeof p.id === "string" &&
               typeof p.name === "string" &&
               p.name.length <= 40 &&
-              ["stopwatch", "countdown", "pomodoro", "intervals"].includes(
-                p.mode,
-              ) &&
+              [
+                "stopwatch",
+                "countdown",
+                "pomodoro",
+                "intervals",
+                "timestamp",
+              ].includes(p.mode) &&
               !!p.settings &&
               typeof p.settings === "object",
           )
@@ -174,10 +200,48 @@ export function applyPresetSettings(
     next.countdown = structuredClone(normalized.countdown);
   } else if (preset.mode === "pomodoro") {
     next.pomodoro = structuredClone(normalized.pomodoro);
-  } else {
+  } else if (preset.mode === "intervals") {
     next.intervals = structuredClone(normalized.intervals);
+  } else {
+    next.timestamp = structuredClone(normalized.timestamp);
   }
   return next;
+}
+
+export function getBuiltInPresets(nowEpochMs: number): Preset[] {
+  const nextNewYear = nextNewYearTarget(nowEpochMs);
+  const newYearSettings = structuredClone(DEFAULT_SETTINGS);
+  newYearSettings.timestamp = nextNewYear;
+  return [
+    {
+      id: "quick-five",
+      name: "Quick 5m",
+      mode: "countdown",
+      settings: structuredClone(DEFAULT_SETTINGS),
+      builtIn: true,
+    },
+    {
+      id: "focus-default",
+      name: "Focus 25/5",
+      mode: "pomodoro",
+      settings: structuredClone(DEFAULT_SETTINGS),
+      builtIn: true,
+    },
+    {
+      id: "hiit-default",
+      name: "HIIT 40/20",
+      mode: "intervals",
+      settings: structuredClone(DEFAULT_SETTINGS),
+      builtIn: true,
+    },
+    {
+      id: "next-new-year",
+      name: nextNewYear.label,
+      mode: "timestamp",
+      settings: newYearSettings,
+      builtIn: true,
+    },
+  ];
 }
 
 export const BUILT_IN_PRESETS: Preset[] = [
@@ -199,6 +263,13 @@ export const BUILT_IN_PRESETS: Preset[] = [
     id: "hiit-default",
     name: "HIIT 40/20",
     mode: "intervals",
+    settings: structuredClone(DEFAULT_SETTINGS),
+    builtIn: true,
+  },
+  {
+    id: "new-year-2027",
+    name: "New Year 2027",
+    mode: "timestamp",
     settings: structuredClone(DEFAULT_SETTINGS),
     builtIn: true,
   },

@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Activity, ChevronRight, Plus, Trash2 } from "lucide-react";
-import { BUILT_IN_PRESETS, type Preset } from "../domain/storage";
+import { getBuiltInPresets, type Preset } from "../domain/storage";
 import { MODES } from "../modes";
 
 export interface PresetsPanelProps {
   customPresets: readonly Preset[];
   locked: boolean;
+  canSavePreset?: boolean;
   onChoosePreset: (preset: Preset) => void;
   onAddPreset: (name: string) => void;
   onDeletePreset: (id: string) => void;
@@ -14,17 +15,19 @@ export interface PresetsPanelProps {
 export function PresetsPanel({
   customPresets,
   locked,
+  canSavePreset = true,
   onChoosePreset,
   onAddPreset,
   onDeletePreset,
 }: PresetsPanelProps) {
   const [showPresetForm, setShowPresetForm] = useState(false);
   const [presetName, setPresetName] = useState("");
+  const builtInPresets = getBuiltInPresets(Date.now());
 
   function handleSubmit(event: FormEvent): void {
     event.preventDefault();
     const name = presetName.trim();
-    if (!name || customPresets.length >= 30) return;
+    if (!name || !canSavePreset || customPresets.length >= 30) return;
     onAddPreset(name);
     setPresetName("");
     setShowPresetForm(false);
@@ -63,14 +66,21 @@ export function PresetsPanel({
           />
           <button
             type="submit"
-            disabled={!presetName.trim() || customPresets.length >= 30}
+            disabled={
+              !presetName.trim() || !canSavePreset || customPresets.length >= 30
+            }
+            title={
+              !canSavePreset
+                ? "Enter a valid target timestamp before saving"
+                : undefined
+            }
           >
             Save
           </button>
         </form>
       )}
       <div className="preset-list">
-        {[...BUILT_IN_PRESETS, ...customPresets].map((preset) => {
+        {[...builtInPresets, ...customPresets].map((preset) => {
           const Icon = MODES[preset.mode].icon;
           return (
             <div className="preset-row" key={preset.id}>

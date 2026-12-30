@@ -1,16 +1,19 @@
 import { AudioLines, Download, Flag, ShieldCheck } from "lucide-react";
 import {
+  formatTargetDisplay,
   formatTime,
   type Lap,
   type Phase,
   type TimerMode,
   type TimerView,
+  type TimestampView,
 } from "../domain/timer";
 import { PHASE_KIND_LABELS } from "../modes";
 
 export interface SessionTimelineProps {
   mode: TimerMode;
   view: TimerView;
+  timestampView?: TimestampView;
   phases: readonly Phase[];
   laps: readonly Lap[];
   onExportLaps: () => void;
@@ -19,23 +22,41 @@ export interface SessionTimelineProps {
 export function SessionTimeline({
   mode,
   view,
+  timestampView,
   phases,
   laps,
   onExportLaps,
 }: SessionTimelineProps) {
+  const isTimestamp = mode === "timestamp" && timestampView !== undefined;
+  const pad = (v: number): string => String(v).padStart(2, "0");
+
   return (
     <div className="below-grid">
       <section className="timeline-card card">
         <div className="bottom-section-title">
           <div>
-            <h2>{mode === "stopwatch" ? "Lap history" : "Session timeline"}</h2>
+            <h2>
+              {isTimestamp
+                ? "Countdown breakdown"
+                : mode === "stopwatch"
+                  ? "Lap history"
+                  : "Session timeline"}
+            </h2>
             <p>
-              {mode === "stopwatch"
-                ? "Your split times, in one place."
-                : "See what comes next in your session."}
+              {isTimestamp
+                ? "Live days, hours, minutes, and seconds to target."
+                : mode === "stopwatch"
+                  ? "Your split times, in one place."
+                  : "See what comes next in your session."}
             </p>
           </div>
-          {mode === "stopwatch" ? (
+          {isTimestamp ? (
+            <span className="tiny-label">
+              {timestampView.valid
+                ? formatTargetDisplay(timestampView.targetIso)
+                : "NO TARGET"}
+            </span>
+          ) : mode === "stopwatch" ? (
             <button
               type="button"
               className="subtle-button"
@@ -48,7 +69,28 @@ export function SessionTimeline({
             <span className="tiny-label">{phases.length} PHASES</span>
           )}
         </div>
-        {mode === "stopwatch" ? (
+        {isTimestamp ? (
+          <div className="timeline-content">
+            <div className="timestamp-breakdown-grid">
+              <div className="breakdown-tile">
+                <strong>{timestampView.breakdown.days}</strong>
+                <span>DAYS</span>
+              </div>
+              <div className="breakdown-tile">
+                <strong>{pad(timestampView.breakdown.hours)}</strong>
+                <span>HOURS</span>
+              </div>
+              <div className="breakdown-tile">
+                <strong>{pad(timestampView.breakdown.minutes)}</strong>
+                <span>MINUTES</span>
+              </div>
+              <div className="breakdown-tile">
+                <strong>{pad(timestampView.breakdown.seconds)}</strong>
+                <span>SECONDS</span>
+              </div>
+            </div>
+          </div>
+        ) : mode === "stopwatch" ? (
           laps.length ? (
             <div className="laps-list">
               <div className="laps-header">

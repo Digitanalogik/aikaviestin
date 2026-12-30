@@ -69,6 +69,10 @@
   filter: drop-shadow(0 0 8px #adf06b55);
 }
 
+.ring-progress.no-transition {
+  transition: none;
+}
+
 .dial-content {
   position: relative;
   text-align: center;
@@ -76,7 +80,8 @@
   align-items: center;
   flex-direction: column;
   gap: 8px;
-  max-width: 100%;
+  max-width: 78%;
+  padding: 0 8px;
 }
 
 .dial-kicker {
@@ -84,6 +89,10 @@
   font-size: 11px;
   letter-spacing: 2.1px;
   font-weight: 850;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .clock-display {
@@ -98,6 +107,11 @@
 .clock-display.with-fractions {
   font-size: clamp(33px, 4vw, 52px);
   letter-spacing: -2.5px;
+}
+
+.clock-display.with-days {
+  font-size: clamp(26px, 3.3vw, 40px);
+  letter-spacing: -1.5px;
 }
 
 .dial-caption {
@@ -148,6 +162,20 @@
 
 .action-secondary:hover:not(:disabled) {
   background: var(--bg-control-hover);
+}
+
+.timestamp-status-pill {
+  height: 53px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: var(--bg-control-alt);
+  border: 1px solid var(--border-control-muted);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .stats-bar {

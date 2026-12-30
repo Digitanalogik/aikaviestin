@@ -21,18 +21,26 @@ import {
   type TimerSettings,
 } from "./domain/timer";
 import { useTimer } from "./hooks/useTimer";
+import { useTimestampTimer } from "./hooks/useTimestampTimer";
 import { MODES } from "./modes";
 
 export default function App() {
   const [mode, setMode] = useState<TimerMode>("stopwatch");
   const [preferences, setPreferences] = useState(loadPreferences);
   const [mobileNav, setMobileNav] = useState(false);
+  const [invalidTimestampDraft, setInvalidTimestampDraft] = useState(false);
+  const { settings, soundEnabled, customPresets } = preferences;
   const { view, session, phases, startPause, reset, lap } = useTimer(
     mode,
-    preferences.settings,
+    settings,
   );
-  const { settings, soundEnabled, customPresets } = preferences;
-  const locked = view.status === "running" || view.status === "paused";
+  const timestampView = useTimestampTimer(
+    mode === "timestamp",
+    settings.timestamp.targetIso,
+  );
+  const locked =
+    mode !== "timestamp" &&
+    (view.status === "running" || view.status === "paused");
   const invalidCountdown =
     mode === "countdown" &&
     settings.countdown.minutes === 0 &&
@@ -44,14 +52,19 @@ export default function App() {
     phaseIndex: view.phaseIndex,
     status: view.status,
   });
+  const lastTimestampSignal = useRef({
+    mode,
+    targetIso: settings.timestamp.targetIso,
+    status: timestampView.status,
+  });
 
   const handleStartPause = useCallback(() => {
-    if (invalidCountdown) return;
+    if (mode === "timestamp" || invalidCountdown) return;
     if (view.status !== "running" && soundEnabled) {
       unlockAudio();
     }
     startPause();
-  }, [invalidCountdown, soundEnabled, startPause, view.status]);
+  }, [invalidCountdown, mode, soundEnabled, startPause, view.status]);
 
   useEffect(() => {
     savePreferences(preferences);
@@ -60,6 +73,7 @@ export default function App() {
   useEffect(() => {
     const last = lastSignal.current;
     if (
+      mode !== "timestamp" &&
       soundEnabled &&
       last.mode === mode &&
       (view.status === "running" || view.status === "completed") &&
@@ -78,6 +92,25 @@ export default function App() {
   }, [phaseMarker, soundEnabled]);
 
   useEffect(() => {
+    const last = lastTimestampSignal.current;
+    if (
+      mode === "timestamp" &&
+      soundEnabled &&
+      last.mode === "timestamp" &&
+      last.targetIso === settings.timestamp.targetIso &&
+      last.status === "running" &&
+      timestampView.status === "completed"
+    ) {
+      playPhaseSignal(true);
+    }
+    lastTimestampSignal.current = {
+      mode,
+      targetIso: settings.timestamp.targetIso,
+      status: timestampView.status,
+    };
+  }, [mode, settings.timestamp.targetIso, soundEnabled, timestampView.status]);
+
+  useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && mobileNav) {
         setMobileNav(false);
@@ -91,6 +124,7 @@ export default function App() {
       ) {
         return;
       }
+      if (mode === "timestamp") return;
       if (event.code === "Space") {
         if (target?.closest("button, a[href], summary")) return;
         event.preventDefault();
@@ -114,11 +148,17 @@ export default function App() {
     key: M,
     patch: Partial<TimerSettings[M]>,
   ): void {
+    if (key === "timestamp" && soundEnabled) {
+      unlockAudio();
+    }
     updateSettings({ ...settings, [key]: { ...settings[key], ...patch } });
   }
 
   function choosePreset(preset: Preset): void {
     if (locked) return;
+    if (preset.mode === "timestamp" && soundEnabled) {
+      unlockAudio();
+    }
     setPreferences((p) => ({
       ...p,
       settings: applyPresetSettings(p.settings, preset),
@@ -128,7 +168,13 @@ export default function App() {
   }
 
   function addPreset(name: string): void {
-    if (!name || customPresets.length >= 30) return;
+    if (
+      !name ||
+      customPresets.length >= 30 ||
+      (mode === "timestamp" && (invalidTimestampDraft || !timestampView.valid))
+    ) {
+      return;
+    }
     const preset: Preset = {
       id:
         crypto?.randomUUID?.() ??
@@ -166,6 +212,10 @@ export default function App() {
         mode={mode}
         mobileNav={mobileNav}
         onSelectMode={(nextMode) => {
+          if (nextMode === "timestamp" && soundEnabled) {
+            unlockAudio();
+          }
+          setInvalidTimestampDraft(false);
           setMode(nextMode);
           setMobileNav(false);
         }}
@@ -200,6 +250,8 @@ export default function App() {
             <TimerDial
               mode={mode}
               view={view}
+              timestampView={timestampView}
+              timestampLabel={settings.timestamp.label}
               laps={session.laps}
               invalidCountdown={invalidCountdown}
               onStartPause={handleStartPause}
@@ -214,12 +266,23 @@ export default function App() {
                 locked={locked}
                 invalidCountdown={invalidCountdown}
                 phaseTimeTotal={phaseTimeTotal}
+                timestampView={timestampView}
+                onTimestampDraftInvalidChange={setInvalidTimestampDraft}
                 onUpdateModeConfig={updateModeConfig}
               />
               <PresetsPanel
                 customPresets={customPresets}
                 locked={locked}
-                onChoosePreset={choosePreset}
+                canSavePreset={
+                  !(
+                    mode === "timestamp" &&
+                    (invalidTimestampDraft || !timestampView.valid)
+                  )
+                }
+                onChoosePreset={(preset) => {
+                  setInvalidTimestampDraft(false);
+                  choosePreset(preset);
+                }}
                 onAddPreset={addPreset}
                 onDeletePreset={deletePreset}
               />
@@ -229,6 +292,7 @@ export default function App() {
           <SessionTimeline
             mode={mode}
             view={view}
+            timestampView={timestampView}
             phases={phases}
             laps={session.laps}
             onExportLaps={() => downloadLapsCsv(session.laps)}

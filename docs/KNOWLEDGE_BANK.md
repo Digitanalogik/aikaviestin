@@ -4,10 +4,10 @@
 
 ## 1. Identity and current state
 
-- **Product:** Aika Viestin (`aika-viestin`), a local-first timer workspace with Stopwatch, Countdown, Pomodoro, and Intervals modes, deployed live to [https://aika.viest.in/](https://aika.viest.in/).
+- **Product:** Aika Viestin (`aika-viestin`), a local-first timer workspace with Stopwatch, Countdown, Pomodoro, Intervals, and Timestamp modes, deployed live to [https://aika.viest.in/](https://aika.viest.in/).
 - **Repository:** `git@github.com:Digitanalogik/aikaviestin.git` (Git SHA-256 object format), branch `main`.
 - **Live site:** [https://aika.viest.in/](https://aika.viest.in/).
-- **Releases & versioning:** `v1.0.0` (`9a5c9ff`), `v1.1.0` (first live GitHub OIDC release), and **`v1.1.1`** (SVG favicon, offline PWA, full site metadata) are live on `https://aika.viest.in/`. `package.json` (`aika-viestin@1.1.1`), `cdk/package.json` (`aika-infra@1.1.1`), and the sidebar badge (`v1.1.1`) are aligned.
+- **Releases & versioning:** `v1.0.0` (`9a5c9ff`), `v1.1.0` (first live GitHub OIDC release), `v1.1.1` (SVG favicon, offline PWA, full site metadata), and **`v1.2.0`** (**Time Remaining to Timestamp** mode, DST-safe offset parsing, dynamic New Year preset, responsive layout fixes). `package.json` (`aika-viestin@1.2.0`), `cdk/package.json` (`aika-infra@1.2.0`), and the sidebar badge (`v1.2.0`) are aligned.
 - **Runtime:** Node.js `>=22.12.0`, npm, React 19, strict TypeScript, Vite 6, Vitest 5/jsdom, Testing Library, lucide-react, and modular tokenized CSS.
 - **Infrastructure & delivery:** AWS CDK 2.280 (`AikaStack` in `eu-north-1`) provisions a private retained S3 bucket, CloudFront with OAC, Route 53 aliases for `aika.viest.in` (using the `us-east-1` `*.viest.in` ACM cert), and the least-privilege GitHub OIDC deploy role (`aika-viestin-github-deploy`). `.github/workflows/ci.yml` verifies pushes/PRs, and `.github/workflows/release.yml` deploys published releases after manual `production` Environment approval.
 - **Product boundaries:** no backend, accounts, tracking, or remote timer data. Active sessions and laps are ephemeral; settings, sound preference, and custom presets stay in browser `localStorage` under the compatibility key `timer-lab:v1`.
@@ -33,7 +33,8 @@ The 40 ms loop in `useTimer.ts` is a refresh/settlement schedule, **not** the cl
 | :--------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/domain/timer.ts`                          | Pure types, settings, phase plans, session transitions, elapsed time, laps, and formatting. No React or DOM imports.                           |
 | `src/domain/storage.ts`                        | localStorage adapter, settings normalization, built-in presets, and custom-preset limits.                                                      |
-| `src/hooks/useTimer.ts`                        | React bridge: memoized phases, monotonic sampling, completion settlement, and session reset on plan changes.                                   |
+| `src/hooks/useTimer.ts`                        | React bridge for monotonic duration modes: memoized phases, monotonic sampling, completion settlement, and synchronous reset on plan changes.  |
+| `src/hooks/useTimestampTimer.ts`               | React bridge for Timestamp mode: wall-clock `Date.now()` sampling while active/running, stopping automatically upon completion.                |
 | `src/App.tsx`                                  | Thin top-level UI coordinator: preferences, keyboard shortcuts, sound trigger, and panel wiring. Keep calculations in the domain.              |
 | `src/modes.ts`                                 | Mode display metadata and phase-kind labels.                                                                                                   |
 | `src/adapters/*`                               | Isolated browser adapters (`audio.ts`, `csv.ts`, `fullscreen.ts`, `pwa.ts`).                                                                   |
@@ -68,7 +69,7 @@ The 40 ms loop in `useTimer.ts` is a refresh/settlement schedule, **not** the cl
 - The CDK stack creates a private, encrypted S3 bucket with `RETAIN`, a CloudFront distribution with OAC and HTTPS redirect, optional Route 53 A/AAAA aliases, and deployment outputs.
 - `cdk/bin/aika.ts` expects a production `dist/` build and a certificate context value. The detailed resource IDs and commands live in `cdk/README.md`; do not copy credentials or account-specific identifiers into new documentation.
 - Git authorization and AWS authorization are different. A Git commit/push never implies permission to run `cdk deploy`, `cdk destroy`, cache invalidation, DNS changes, or other AWS mutations.
-- Future versioning uses Semantic Versioning (`MAJOR.MINOR.PATCH`) and new `vX.Y.Z` GitHub Releases without rewriting published tags (`v1.0.0`, `v1.1.0`, `v1.1.1`).
+- Future versioning uses Semantic Versioning (`MAJOR.MINOR.PATCH`) and new `vX.Y.Z` GitHub Releases without rewriting published tags (`v1.0.0`, `v1.1.0`, `v1.1.1`, `v1.2.0`).
 
 ## 6. Audit findings and repair status
 
@@ -96,7 +97,7 @@ All P0, P1, and P3 findings (`F-01`–`F-08`, `F-10`) from the `v1.0.0` audit ha
 
 ### P3 — documentation and maintainability debt (resolved)
 
-- **F-10 (resolved):** Agent rules, README, knowledge bank, orchestration guide, and CDK runbook are calibrated to the live **Aika Viestin** (`https://aika.viest.in`) identity; package metadata (`aika-viestin@1.1.1`, `aika-infra@1.1.1`) and sidebar version (`v1.1.1`) are aligned; Prettier is pinned in `devDependencies`; and styles use semantic tokens in `src/styles/tokens.css`.
+- **F-10 (resolved):** Agent rules, README, knowledge bank, orchestration guide, and CDK runbook are calibrated to the live **Aika Viestin** (`https://aika.viest.in`) identity; package metadata (`aika-viestin@1.2.0`, `aika-infra@1.2.0`) and sidebar version (`v1.2.0`) are aligned; Prettier is pinned in `devDependencies`; and styles use semantic tokens in `src/styles/tokens.css`.
 
 ## 7. Agent tooling and remaining CI improvements
 
@@ -112,15 +113,15 @@ All P0, P1, and P3 findings (`F-01`–`F-08`, `F-10`) from the `v1.0.0` audit ha
 
 - `AikaStack` is deployed in AWS with `aika-viestin-github-deploy` and the GitHub `production` Environment is configured for `v*` tag releases (per [cdk/README.md](../cdk/README.md)). Note that this repository uses Git SHA-256 object formatting, so workflows use `actions/checkout@v7`.
 
-## 8. Forward roadmap (post-`v1.1.1`)
+## 8. Forward roadmap (post-`v1.2.0`)
 
-1. **Completed (`v1.1.0`–`v1.1.1`):** Baseline repair (`F-01`–`F-08`, `F-10`), modular UI/CSS/adapters, parallel worktree orchestration, `npm run verify` (`40` Vitest + `2` CDK tests), CI, live OIDC release pipeline, SVG favicon, offline-first PWA, and full HTML/OG/JSON-LD metadata.
-2. **Approved next feature (`v1.2.0` target — not yet implemented):** **Time Remaining to Timestamp** (counting down to a target date/time such as New Year `2027-01-01` or Christmas `2027-12-25`; see [DEVELOPMENT.md](DEVELOPMENT.md#7-active-backlog--approved-next-work-post-v111)).
-3. **Remaining platform hardening (`F-09`):** CloudFront self-only Content-Security-Policy (CSP) header and custom error responses.
+1. **Completed (`v1.1.0`–`v1.2.0`):** Baseline repair (`F-01`–`F-08`, `F-10`), modular UI/CSS/adapters, parallel worktree orchestration, `npm run verify` (`52` Vitest + `2` CDK tests), CI, live OIDC release pipeline, SVG favicon, offline-first PWA, full HTML/OG/JSON-LD metadata, and **Time Remaining to Timestamp** mode (`v1.2.0`).
+2. **Remaining platform hardening (`F-09`):** CloudFront self-only Content-Security-Policy (CSP) header and custom error responses.
+3. **Future UX candidates (`v1.3.0+`):** Optional features below awaiting product decisions.
 
-## 9. Approved upcoming feature vs. candidate ideas
+## 9. Shipped features vs. candidate ideas
 
-- **Approved (decided 2026-12-30, not yet implemented):** It has been decided to add one new feature in **Aika Viestin** — a **Time Remaining to Timestamp** timer mode (e.g., time left until the year changes or until Christmas 2027). Preserve pure domain testability via explicit `nowEpochMs`, multi-day formatting, non-negative clamping, and `timer-lab:v1` backward compatibility when implementing it.
+- **Shipped in `v1.2.0`:** **Time Remaining to Timestamp** mode — live countdown to any local or DST-disambiguated offset timestamp (with dynamic Next New Year, Next Christmas, and `+1 hour` quick targets, multi-day breakdown, non-negative clamping, synchronous reactivation clock refresh, invalid-draft preset protection, completion chime, and `timer-lab:v1` backward compatibility).
 - **Candidate ideas (require separate product decision):** dynamic browser tab `<title>`, Screen Wake Lock during active sessions, human-readable preset summaries, best/slowest lap badges, richer audio cues / optional browser notifications, shareable stateless preset URLs, and optional phase skip or `+1 min` controls. Specify behavior, accessibility, persistence, and tests before implementing any candidate idea.
 
 ## 10. House rules for adding features

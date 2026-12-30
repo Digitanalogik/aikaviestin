@@ -1,4 +1,10 @@
-import { BrainCircuit, Hourglass, Repeat2, Timer } from "lucide-react";
+import {
+  BrainCircuit,
+  CalendarClock,
+  Hourglass,
+  Repeat2,
+  Timer,
+} from "lucide-react";
 import type { PhaseKind, TimerMode } from "./domain/timer";
 
 export interface ModeDetails {
@@ -38,6 +44,13 @@ export const MODES: Record<TimerMode, ModeDetails> = {
     description: "Your workout, on your schedule.",
     icon: Repeat2,
   },
+  timestamp: {
+    label: "Timestamp",
+    title: "Count down to the moment.",
+    subtitle: "Live time remaining to any date and time.",
+    description: "Track time left until New Year, holidays, or any deadline.",
+    icon: CalendarClock,
+  },
 };
 
 export const PHASE_KIND_LABELS: Record<PhaseKind, string> = {
@@ -48,4 +61,5 @@ export const PHASE_KIND_LABELS: Record<PhaseKind, string> = {
   prepare: "Get ready",
   work: "Work",
   rest: "Rest",
+  timestamp: "Timestamp",
 };

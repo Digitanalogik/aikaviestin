@@ -1,5 +1,6 @@
 /** Pure timer domain: milliseconds internally, no React/DOM dependencies. */
-export type TimerMode = "stopwatch" | "countdown" | "pomodoro" | "intervals";
+export type TimerMode =
+  "stopwatch" | "countdown" | "pomodoro" | "intervals" | "timestamp";
 export type TimerStatus = "idle" | "running" | "paused" | "completed";
 export type PhaseKind =
   | "countdown"
@@ -8,7 +9,8 @@ export type PhaseKind =
   | "longBreak"
   | "prepare"
   | "work"
-  | "rest";
+  | "rest"
+  | "timestamp";
 
 export interface TimerSettings {
   countdown: { minutes: number; seconds: number };
@@ -23,6 +25,10 @@ export interface TimerSettings {
     workSeconds: number;
     restSeconds: number;
     rounds: number;
+  };
+  timestamp: {
+    targetIso: string;
+    label: string;
   };
 }
 
@@ -76,6 +82,10 @@ export const DEFAULT_SETTINGS: TimerSettings = {
     restSeconds: 20,
     rounds: 8,
   },
+  timestamp: {
+    targetIso: "2027-01-01T00:00",
+    label: "New Year 2027",
+  },
 };
 
 export const newSession = (): TimerSession => ({
@@ -89,7 +99,7 @@ const clamp = (n: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, n));
 
 export function buildPhases(mode: TimerMode, settings: TimerSettings): Phase[] {
-  if (mode === "stopwatch") return [];
+  if (mode === "stopwatch" || mode === "timestamp") return [];
   if (mode === "countdown") {
     const { minutes, seconds } = settings.countdown;
     return [
@@ -327,4 +337,203 @@ export function formatTime(
   return precision === "centiseconds"
     ? `${prefix}.${pad(Math.floor((msSafe % 1000) / 10))}`
     : prefix;
+}
+
+export interface TimestampBreakdown {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  totalSeconds: number;
+  totalHours: number;
+}
+
+export interface TimestampView {
+  status: "idle" | "running" | "completed";
+  valid: boolean;
+  targetIso: string;
+  targetEpochMs: number | null;
+  remainingMs: number;
+  progress: number;
+  breakdown: TimestampBreakdown;
+}
+
+const LOCAL_TIMESTAMP_RE =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:(Z)|([+-])(\d{2}):(\d{2}))?$/;
+
+function isValidCalendarDate(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second: number,
+): boolean {
+  const probe = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  return (
+    !Number.isNaN(probe.getTime()) &&
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day &&
+    probe.getUTCHours() === hour &&
+    probe.getUTCMinutes() === minute &&
+    probe.getUTCSeconds() === second
+  );
+}
+
+/**
+ * Parse a target timestamp into epoch ms:
+ * - Floating local `YYYY-MM-DDTHH:mm` or `YYYY-MM-DDTHH:mm:ss` (interpreted in local TZ)
+ * - Offset-qualified `YYYY-MM-DDTHH:mm:ss±HH:MM` or `Z` (unambiguous across DST rollbacks)
+ */
+export function parseLocalTimestamp(targetIso: string): number | null {
+  const match = LOCAL_TIMESTAMP_RE.exec(targetIso.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = match[6] ? Number(match[6]) : 0;
+  if (!isValidCalendarDate(year, month, day, hour, minute, second)) {
+    return null;
+  }
+
+  const isUtc = match[7] === "Z";
+  const offsetSign = match[8];
+  if (isUtc || offsetSign) {
+    const offsetHours = offsetSign ? Number(match[9]) : 0;
+    const offsetMinutes = offsetSign ? Number(match[10]) : 0;
+    if (offsetHours > 23 || offsetMinutes > 59) return null;
+    const offsetTotalMinutes =
+      (offsetHours * 60 + offsetMinutes) * (offsetSign === "-" ? -1 : 1);
+    const utcMs = Date.UTC(year, month - 1, day, hour, minute, second, 0);
+    return utcMs - offsetTotalMinutes * 60_000;
+  }
+
+  const date = new Date(year, month - 1, day, hour, minute, second, 0);
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day ||
+    date.getHours() !== hour ||
+    date.getMinutes() !== minute ||
+    date.getSeconds() !== second
+  ) {
+    return null;
+  }
+  return date.getTime();
+}
+
+export function formatLocalDateTimeInput(epochMs: number): string {
+  const date = new Date(epochMs);
+  const pad = (v: number): string => String(v).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+/** Format an absolute epoch ms as local date-time with seconds and UTC offset (DST-safe). */
+export function formatOffsetLocalDateTime(epochMs: number): string {
+  const date = new Date(epochMs);
+  const pad = (v: number): string => String(v).padStart(2, "0");
+  const base = formatLocalDateTimeInput(epochMs);
+  const offsetMinutes = -date.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const absOffset = Math.abs(offsetMinutes);
+  const offHours = Math.floor(absOffset / 60);
+  const offMins = absOffset % 60;
+  return `${base}${sign}${pad(offHours)}:${pad(offMins)}`;
+}
+
+/** Convert a stored target timestamp (floating or offset-qualified) for `<input type="datetime-local">`. */
+export function toDateTimeLocalValue(targetIso: string): string {
+  const parsed = parseLocalTimestamp(targetIso);
+  if (parsed === null) return targetIso;
+  const trimmed = targetIso.trim();
+  if (/(?:Z|[+-]\d{2}:\d{2})$/.test(trimmed)) {
+    return formatLocalDateTimeInput(parsed);
+  }
+  return trimmed;
+}
+
+/** Format a stored target timestamp cleanly for display (`YYYY-MM-DD HH:mm` or `HH:mm:ss`). */
+export function formatTargetDisplay(targetIso: string): string {
+  const localVal = toDateTimeLocalValue(targetIso);
+  return localVal.replace("T", " ");
+}
+
+export function nextNewYearTarget(nowEpochMs: number): {
+  targetIso: string;
+  label: string;
+} {
+  const nextYear = new Date(nowEpochMs).getFullYear() + 1;
+  return {
+    targetIso: `${nextYear}-01-01T00:00`,
+    label: `New Year ${nextYear}`,
+  };
+}
+
+export function nextChristmasTarget(nowEpochMs: number): {
+  targetIso: string;
+  label: string;
+} {
+  const nowDate = new Date(nowEpochMs);
+  const year = nowDate.getFullYear();
+  const thisYearChristmas = new Date(year, 11, 25, 0, 0, 0, 0).getTime();
+  const targetYear = nowEpochMs < thisYearChristmas ? year : year + 1;
+  return {
+    targetIso: `${targetYear}-12-25T00:00`,
+    label: `Christmas ${targetYear}`,
+  };
+}
+
+export function breakdownRemaining(remainingMs: number): TimestampBreakdown {
+  const safeMs = Math.max(0, remainingMs);
+  const totalSeconds = Math.ceil(safeMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const totalHours = Math.floor(totalSeconds / 3600);
+  return { days, hours, minutes, seconds, totalSeconds, totalHours };
+}
+
+export function formatTimestampRemaining(remainingMs: number): string {
+  const { days, hours, minutes, seconds } = breakdownRemaining(remainingMs);
+  const pad = (v: number): string => String(v).padStart(2, "0");
+  const hms = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  return days > 0 ? `${days}d ${hms}` : hms;
+}
+
+export function viewTimestamp(
+  targetIso: string,
+  nowEpochMs: number,
+): TimestampView {
+  const targetEpochMs = parseLocalTimestamp(targetIso);
+  if (targetEpochMs === null) {
+    return {
+      status: "idle",
+      valid: false,
+      targetIso,
+      targetEpochMs: null,
+      remainingMs: 0,
+      progress: 0,
+      breakdown: breakdownRemaining(0),
+    };
+  }
+  const remainingMs = Math.max(0, targetEpochMs - nowEpochMs);
+  const completed = remainingMs === 0;
+  const breakdown = breakdownRemaining(remainingMs);
+  const progress = completed
+    ? 1
+    : (60000 - (remainingMs % 60000 || 60000)) / 60000;
+  return {
+    status: completed ? "completed" : "running",
+    valid: true,
+    targetIso,
+    targetEpochMs,
+    remainingMs,
+    progress,
+    breakdown,
+  };
 }
