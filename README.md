@@ -47,15 +47,15 @@ For CDK typechecking, run `cd cdk && npm run typecheck` after installing the CDK
 
 The UI's 40 ms interval is a **refresh schedule, not the source of time**. The domain engine derives the current phase from elapsed monotonic milliseconds, including when several phases elapse between refreshes. Keep new timing logic in the domain and browser side effects in the React/browser layers.
 
-The [knowledge bank](docs/KNOWLEDGE_BANK.md) records phase rules, persistence constraints, the audit backlog, and proposed maintenance work. The current `v1.0.0` release coexists with root package metadata that still says `timer-lab@0.1.0`; that drift is intentionally documented rather than silently changed.
+The [knowledge bank](docs/KNOWLEDGE_BANK.md) records phase rules, persistence constraints, resolved fixes, and future roadmap proposals. Package metadata (`aika-viestin@1.1.0`), infrastructure (`aika-infra@1.1.0`), and the UI version badge (`v1.1.0`) are aligned for the `v1.1.0` release, while `localStorage` intentionally retains the `timer-lab:v1` compatibility key so existing users keep their saved settings and presets.
 
 ## Known status and maintenance
 
-F-01 (numeric-setting accessible labels) is fixed and `npm run verify` passes locally across formatting, application and CDK typechecks, tests, and production build. See the [knowledge bank](docs/KNOWLEDGE_BANK.md#6-audit-findings-and-repair-backlog) for remaining P1–P3 findings and the [orchestration guide](docs/ORCHESTRATION.md) for parallel worktree collaboration.
+All P0–P1 audit items (`F-01` through `F-08`) are resolved with automated regression coverage, and `npm run verify` checks Prettier formatting, application and CDK TypeScript, Vitest (`34` tests), CDK assertions (`2` tests), and the Vite production build. See the [knowledge bank](docs/KNOWLEDGE_BANK.md#6-audit-findings-and-repair-backlog) for remaining hardening proposals (`F-09`) and the [orchestration guide](docs/ORCHESTRATION.md) for parallel worktree collaboration.
 
 ## Deployment and releases
 
-The production `dist/` build is deployed with the CDK app in `cdk/` to a private S3 bucket behind CloudFront, with Route 53 serving `aika.viest.in` and the existing `*.viest.in` certificate. See [cdk/README.md](cdk/README.md) for prerequisites, commands, outputs, and troubleshooting.
+The production `dist/` build is deployed live to **https://aika.viest.in/** via the CDK stack in `cdk/` (private S3 bucket + CloudFront OAC + Route 53 + existing `*.viest.in` ACM certificate) and automated release-only GitHub Actions OIDC synchronization (`.github/workflows/release.yml`, gated by required approval in the `production` GitHub Environment). See [cdk/README.md](cdk/README.md) for infrastructure setup, outputs, and troubleshooting.
 
 AWS deployment/destruction, Git tags, and GitHub releases require separate explicit approval; a push or the `GO!` authorization does not imply them. Future releases should use semantic versions and new `vX.Y.Z` tags without rewriting `v1.0.0`.
 

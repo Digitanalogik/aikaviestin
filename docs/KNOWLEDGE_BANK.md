@@ -4,14 +4,13 @@
 
 ## 1. Identity and current state
 
-- **Product:** Aika Viestin, a local-first timer workspace with Stopwatch, Countdown, Pomodoro, and Intervals modes.
-- **Repository:** `git@github.com:Digitanalogik/aikaviestin.git`, branch `main`.
+- **Product:** Aika Viestin (`aika-viestin`), a local-first timer workspace with Stopwatch, Countdown, Pomodoro, and Intervals modes, deployed live to [https://aika.viest.in/](https://aika.viest.in/).
+- **Repository:** `git@github.com:Digitanalogik/aikaviestin.git` (Git SHA-256 object format), branch `main`.
 - **Live site:** [https://aika.viest.in/](https://aika.viest.in/).
-- **Release:** annotated tag `v1.0.0` and a GitHub release were created at commit `9a5c9ff`.
-- **Runtime:** Node.js `>=22.12.0`, npm, React 19, strict TypeScript, Vite 6, Vitest 5/jsdom, Testing Library, lucide-react, and plain CSS.
-- **Infrastructure:** AWS CDK 2.280; Vite `dist/` is uploaded to a private S3 bucket behind CloudFront with OAC. Route 53 provides the `aika.viest.in` aliases; the existing `*.viest.in` ACM certificate is in `us-east-1`, while the stack runs in `eu-north-1`.
-- **Product boundaries:** no backend, accounts, tracking, or remote timer data. Active sessions and laps are ephemeral; settings, sound preference, and custom presets are local.
-- **Known metadata drift:** the root package is still named `timer-lab` at `0.1.0`, the sidebar shows `v0.1`, the CDK package is `aika-infra` at `1.0.0`, and the Git tag/release is `v1.0.0`. Do not silently “fix” these during an unrelated feature.
+- **Releases & versioning:** `v1.0.0` was tagged at `9a5c9ff`; `package.json` (`aika-viestin@1.1.0`), `cdk/package.json` (`aika-infra@1.1.0`), and the sidebar badge (`v1.1.0`) are aligned for `v1.1.0`.
+- **Runtime:** Node.js `>=22.12.0`, npm, React 19, strict TypeScript, Vite 6, Vitest 5/jsdom, Testing Library, lucide-react, and modular tokenized CSS.
+- **Infrastructure & delivery:** AWS CDK 2.280 (`AikaStack` in `eu-north-1`) provisions a private retained S3 bucket, CloudFront with OAC, Route 53 aliases for `aika.viest.in` (using the `us-east-1` `*.viest.in` ACM cert), and the least-privilege GitHub OIDC deploy role (`aika-viestin-github-deploy`). `.github/workflows/ci.yml` verifies pushes/PRs, and `.github/workflows/release.yml` deploys published releases after manual `production` Environment approval.
+- **Product boundaries:** no backend, accounts, tracking, or remote timer data. Active sessions and laps are ephemeral; settings, sound preference, and custom presets stay in browser `localStorage` under the compatibility key `timer-lab:v1`.
 
 ## 2. End-to-end mental map
 
@@ -92,9 +91,9 @@ The supplied audit is a triage list, not a set of completed changes. F-01 was re
 - **F-08 (resolved):** Stopwatch caption now reflects `MINUTES · SECONDS · CENTISECONDS` under 1h and `HOURS · MINUTES · SECONDS · CS` at 1h+ with `role="timer"` in [TimerDial.tsx](../src/components/TimerDial.tsx) (`tests/timer-dial.test.tsx`); mobile nav exposes `aria-expanded`, `aria-controls`, `Escape` dismissal, and off-canvas `visibility: hidden` ([Topbar.tsx](../src/components/Topbar.tsx), [Sidebar.tsx](../src/components/Sidebar.tsx), [responsive.css](../src/styles/responsive.css)); sidebar mode buttons expose `MODES[id].description` via `title`.
 - **F-09 (open):** consider a favicon and offline PWA support, explicit S3 cache/error-response behavior, a self-only CSP, and a pre-deploy guard that verifies a fresh `dist/index.html`. AWS identifiers in the existing runbook are operational metadata, not secrets to copy into new docs; retain appropriate billing and IAM guardrails.
 
-### P3 — documentation and maintainability debt
+### P3 — documentation and maintainability debt (resolved)
 
-- **F-10:** the original agent guide predates the CDK app; the original README contained obsolete benchmark/offline notes; root package/version/sidebar/tag metadata diverges; CSS uses many hardcoded colors; Prettier is unpinned and an ESLint directive exists without ESLint. The documentation updates in this change address the guide/README drift, but code and metadata alignment remain separate tasks.
+- **F-10 (resolved):** Agent rules, README, knowledge bank, orchestration guide, and CDK runbook are calibrated to the live **Aika Viestin** (`https://aika.viest.in`) identity; package metadata (`aika-viestin@1.1.0`, `aika-infra@1.1.0`) and sidebar version (`v1.1.0`) are aligned; Prettier is pinned in `devDependencies`; and styles use semantic tokens in `src/styles/tokens.css`.
 
 ## 7. Agent tooling and remaining CI improvements
 
@@ -106,9 +105,9 @@ The supplied audit is a triage list, not a set of completed changes. F-01 was re
 - Expanded Vitest coverage across `tests/number-setting.test.tsx`, `tests/useTimer.test.ts`, `tests/audio.test.ts`, `tests/timer-dial.test.tsx`, `tests/storage.test.ts`, `tests/csv.test.ts`, and `tests/app.test.tsx`.
 - Added CDK assertion tests (`cdk/test/aika-stack.test.ts`), `dist/index.html` pre-synth guard, least-privilege GitHub OIDC role (`GitHubDeployRole`), and GitHub Actions workflows (`.github/workflows/ci.yml` and `.github/workflows/release.yml`).
 
-**Still pending (external AWS / GitHub activation):**
+**Active external setup:**
 
-- Deploy the updated CDK stack (with explicit approval) to provision `aika-viestin-github-deploy` in AWS, and configure the `production` GitHub Environment with required reviewers and outputs per [cdk/README.md](../cdk/README.md).
+- `AikaStack` is deployed in AWS with `aika-viestin-github-deploy` and the GitHub `production` Environment is configured for `v*` tag releases (per [cdk/README.md](../cdk/README.md)). Note that this repository uses Git SHA-256 object formatting, so workflows use `actions/checkout@v7`.
 
 ## 8. Execution roadmap
 

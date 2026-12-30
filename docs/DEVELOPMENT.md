@@ -62,7 +62,7 @@ A phase may be reordered for user impact, but F-01 should not be skipped while C
 
 ### Current state and terminology
 
-- `.github/workflows/ci.yml` (verification-only) and `.github/workflows/release.yml` (release-only OIDC S3 + CloudFront sync) are implemented locally; activating production deploys still requires an approved `cdk deploy` to provision `aika-viestin-github-deploy` and creating the protected `production` GitHub Environment (see [cdk/README.md](../cdk/README.md)).
+- `.github/workflows/ci.yml` (verification-only, using `actions/checkout@v7` for this SHA-256 repository) and `.github/workflows/release.yml` (release-only OIDC S3 + CloudFront sync) are active on `main`; `AikaStack` provisions `aika-viestin-github-deploy`, and the protected `production` GitHub Environment gates `v*` release deployments (see [cdk/README.md](../cdk/README.md)).
 - The existing CDK `BucketDeployment` uploads `dist/` and already configures a CloudFront invalidation for `/*`. A normal `cdk deploy` should not need a second, duplicate invalidation unless a manual upload or a specific operational requirement calls for one.
 - The current single-distribution S3/CloudFront setup is an **in-place content update**, not a true zero-downtime rolling deployment. If rolling/blue-green delivery is a requirement, specify a separate infrastructure design rather than claiming that a workflow alone provides it.
 

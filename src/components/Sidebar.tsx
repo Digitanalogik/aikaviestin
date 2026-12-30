@@ -67,7 +67,7 @@ export function Sidebar({ mode, mobileNav, onSelectMode }: SidebarProps) {
       </div>
       <div className="sidebar-footer">
         <span className="online-dot" /> A small tool for big moments{" "}
-        <span className="version">v0.1</span>
+        <span className="version">v1.1.0</span>
       </div>
     </aside>
   );
