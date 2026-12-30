@@ -1,0 +1,140 @@
+name: Release Deploy (OIDC)
+
+on:
+  release:
+    types: [published]
+
+# Deny all token scopes by default; grant only the minimum needed per job.
+permissions: {}
+
+jobs:
+  verify-and-build:
+    name: Verify & Build Release Artifact
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Validate semantic version release tag
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tag '$RELEASE_TAG' must match vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+
+      - name: Checkout exact release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            cdk/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix cdk ci
+
+      - name: Run canonical verification gate
+        run: npm run verify
+
+      - name: Verify production build entry exists
+        run: test -f dist/index.html
+
+      - name: Upload verified dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aika-dist-${{ github.event.release.tag_name }}
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy-production:
+    name: Sync S3 & Invalidate CloudFront
+    needs: verify-and-build
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://aika.viest.in
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Validate required production environment configuration
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+          CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: |
+          for name in AWS_DEPLOY_ROLE_ARN AWS_REGION SITE_BUCKET CLOUDFRONT_DISTRIBUTION_ID; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required production environment setting: $name"
+              exit 1
+            fi
+          done
+
+      - name: Download verified dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: aika-dist-${{ github.event.release.tag_name }}
+          path: dist/
+
+      - name: Authenticate to AWS via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: aika-release-${{ github.run_id }}
+
+      - name: Upload immutable hashed assets to S3
+        env:
+          SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+        run: |
+          aws s3 sync dist/assets/ "s3://${SITE_BUCKET}/assets/" \
+            --cache-control "public,max-age=31536000,immutable"
+
+      - name: Upload root files (no-cache) and prune obsolete objects
+        env:
+          SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+        run: |
+          aws s3 sync dist/ "s3://${SITE_BUCKET}/" \
+            --exclude "assets/*" \
+            --delete \
+            --cache-control "no-cache,must-revalidate"
+          aws s3 sync dist/ "s3://${SITE_BUCKET}/" \
+            --exclude "*" \
+            --include "assets/*" \
+            --delete \
+            --cache-control "public,max-age=31536000,immutable"
+
+      - name: Invalidate CloudFront distribution and wait
+        env:
+          CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: |
+          INVALIDATION_ID=$(aws cloudfront create-invalidation \
+            --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
+            --paths "/*" \
+            --query 'Invalidation.Id' \
+            --output text)
+          echo "Created CloudFront invalidation: ${INVALIDATION_ID}"
+          aws cloudfront wait invalidation-completed \
+            --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
+            --id "${INVALIDATION_ID}"
+
+      - name: Post-deploy smoke test
+        run: |
+          STATUS=$(curl -sS -o /tmp/aika.html -w "%{http_code}" https://aika.viest.in/)
+          echo "HTTP status: ${STATUS}"
+          test "${STATUS}" = "200"
+          grep -q "<title>Aika Viestin" /tmp/aika.html

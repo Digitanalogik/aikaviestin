@@ -11,9 +11,10 @@
     "test:watch": "vitest",
     "check": "tsc -b",
     "check:cdk": "npm --prefix cdk run typecheck",
+    "test:cdk": "npm --prefix cdk test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "verify": "npm run format:check && npm run check && npm run check:cdk && npm test && npm run build",
+    "verify": "npm run format:check && npm run check && npm run check:cdk && npm test && npm run test:cdk && npm run build",
     "wt": "node scripts/worktree.mjs"
   },
   "dependencies": {

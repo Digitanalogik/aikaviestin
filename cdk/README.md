@@ -59,8 +59,71 @@ cd cdk && cdk deploy
 
 ## Outputs
 
-`cdk outputs` shows `SiteUrl`, `CloudFrontDomain`, `DistributionId` and
-`BucketName` — needed for manual cache invalidations or direct bucket access.
+`cdk outputs` shows `SiteUrl`, `CloudFrontDomain`, `DistributionId`,
+`BucketName`, and `GitHubDeployRoleArn` — needed for GitHub OIDC release
+deployments, manual cache invalidations, or direct bucket access.
+
+## GitHub Actions OIDC release deployment (least privilege)
+
+`AikaStack` provisions a dedicated IAM role (`aika-viestin-github-deploy`) for
+`.github/workflows/release.yml` when `githubRepo` is set in `cdk.json`:
+
+- **Trust policy:** allows `sts:AssumeRoleWithWebIdentity` **only** from
+  `token.actions.githubusercontent.com` with `aud = sts.amazonaws.com` and
+  `sub = repo:Digitanalogik/aikaviestin:environment:production`. Ordinary branch
+  pushes and pull requests cannot assume this role.
+- **Permissions:** strictly limited to `s3:ListBucket` on this bucket,
+  `s3:GetObject` / `s3:PutObject` / `s3:DeleteObject` on objects in this bucket,
+  and `cloudfront:CreateInvalidation` / `cloudfront:GetInvalidation` on this
+  distribution. It cannot modify IAM, DNS, CloudFront configuration, or delete
+  the bucket.
+- **Do not reuse `AikaStack-CustomCDKBucketDeployment...`:** that role is an
+  internal Lambda execution role managed by CDK `BucketDeployment` (its trust
+  policy only allows `lambda.amazonaws.com`, not GitHub OIDC).
+
+### One-time AWS & GitHub setup
+
+1. **Check whether this AWS account already has the GitHub OIDC provider** (an
+   AWS account may only have one `token.actions.githubusercontent.com` provider):
+
+   ```bash
+   aws iam list-open-id-connect-providers
+   ```
+
+2. **Deploy the updated stack (explicit AWS approval required):**
+   - If `token.actions.githubusercontent.com` is **already listed**, deploy
+     normally so CDK imports the existing provider ARN:
+     ```bash
+     npm run build
+     cd cdk && cdk diff && cdk deploy
+     ```
+   - If it is **not listed yet**, pass `-c createGitHubOidcProvider=true` on the
+     deploy so CDK creates the account-level OIDC provider once:
+     ```bash
+     npm run build
+     cd cdk && cdk diff -c createGitHubOidcProvider=true && cdk deploy -c createGitHubOidcProvider=true
+     ```
+
+   Record the `GitHubDeployRoleArn`, `BucketName`, and `DistributionId` outputs.
+
+3. **Configure the `production` Environment in GitHub**
+   (`Settings -> Environments -> New environment -> production`):
+   - Enable **Required reviewers** and add yourself so every release deploy
+     requires manual approval.
+   - Under **Deployment branches and tags**, restrict to selected tags (`v*`) or
+     protected branches.
+   - Add **Environment Secret** (do **not** store static AWS access keys):
+     - `AWS_DEPLOY_ROLE_ARN` = `<GitHubDeployRoleArn output>`
+   - Add **Environment Variables**:
+     - `AWS_REGION` = `eu-north-1`
+     - `SITE_BUCKET` = `<BucketName output>`
+     - `CLOUDFRONT_DISTRIBUTION_ID` = `<DistributionId output>`
+
+Once configured, publishing a semantic-version GitHub Release (e.g. `v1.1.0`)
+runs `.github/workflows/release.yml`: verifies the exact tag SHA, waits for your
+`production` environment approval, authenticates via short-lived OIDC tokens,
+syncs `dist/` to S3 with split cache headers, invalidates CloudFront, and runs
+an HTTP smoke check against `https://aika.viest.in/`.
 
 ## Deployed resources
 

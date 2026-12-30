@@ -1,6 +1,7 @@
 import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
+import * as iam from "aws-cdk-lib/aws-iam";
 import * as route53 from "aws-cdk-lib/aws-route53";
 import * as route53Targets from "aws-cdk-lib/aws-route53-targets";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -17,13 +18,34 @@ export interface AikaStackProps extends cdk.StackProps {
   readonly sitePath: string;
   /** Optional Route 53 hosted zone (e.g. viest.in) hosted in this account. */
   readonly zoneName?: string;
+  /**
+   * Optional GitHub repository ("owner/repo") allowed to assume the OIDC deploy
+   * role from the configured GitHub Environment (least-privilege S3 + CloudFront sync).
+   */
+  readonly githubRepo?: string;
+  /** GitHub Environment required by the OIDC subject claim (default: "production"). */
+  readonly githubEnvironment?: string;
+  /**
+   * Set true only if the AWS account does not yet have an IAM OIDC provider for
+   * https://token.actions.githubusercontent.com. Defaults to false (imports the
+   * existing account-level provider ARN).
+   */
+  readonly createGitHubOidcProvider?: boolean;
 }
 
 export class AikaStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: AikaStackProps) {
     super(scope, id, props);
 
-    const { domainName, certificateArn, sitePath, zoneName } = props;
+    const {
+      domainName,
+      certificateArn,
+      sitePath,
+      zoneName,
+      githubRepo,
+      githubEnvironment = "production",
+      createGitHubOidcProvider = false,
+    } = props;
 
     // The existing *.viest.in wildcard certificate already covers
     // aika.viest.in, so no new certificate is requested. CloudFront requires
@@ -92,6 +114,60 @@ export class AikaStack extends cdk.Stack {
         zone,
         recordName: label,
         target,
+      });
+    }
+
+    if (githubRepo) {
+      const oidcProviderArn = createGitHubOidcProvider
+        ? new iam.OpenIdConnectProvider(this, "GitHubOidcProvider", {
+            url: "https://token.actions.githubusercontent.com",
+            clientIds: ["sts.amazonaws.com"],
+          }).openIdConnectProviderArn
+        : `arn:${this.partition}:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`;
+
+      const githubDeployRole = new iam.Role(this, "GitHubDeployRole", {
+        roleName: "aika-viestin-github-deploy",
+        description: `Least-privilege GitHub Actions OIDC deploy role for ${githubRepo} (${githubEnvironment} environment)`,
+        maxSessionDuration: cdk.Duration.hours(1),
+        assumedBy: new iam.WebIdentityPrincipal(oidcProviderArn, {
+          StringEquals: {
+            "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+            "token.actions.githubusercontent.com:sub": `repo:${githubRepo}:environment:${githubEnvironment}`,
+          },
+        }),
+      });
+
+      githubDeployRole.addToPrincipalPolicy(
+        new iam.PolicyStatement({
+          sid: "SiteBucketList",
+          actions: ["s3:ListBucket"],
+          resources: [bucket.bucketArn],
+        }),
+      );
+      githubDeployRole.addToPrincipalPolicy(
+        new iam.PolicyStatement({
+          sid: "SiteBucketObjectSync",
+          actions: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+          resources: [bucket.arnForObjects("*")],
+        }),
+      );
+      githubDeployRole.addToPrincipalPolicy(
+        new iam.PolicyStatement({
+          sid: "CloudFrontInvalidation",
+          actions: [
+            "cloudfront:CreateInvalidation",
+            "cloudfront:GetInvalidation",
+          ],
+          resources: [
+            `arn:${this.partition}:cloudfront::${this.account}:distribution/${distribution.distributionId}`,
+          ],
+        }),
+      );
+
+      new cdk.CfnOutput(this, "GitHubDeployRoleArn", {
+        value: githubDeployRole.roleArn,
+        description:
+          "Set as AWS_DEPLOY_ROLE_ARN secret in the GitHub production Environment",
       });
     }
 

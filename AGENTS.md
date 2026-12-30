@@ -10,9 +10,9 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 
 - Use Node.js 22.12 or newer and npm. The package is ESM (`"type": "module"`).
 - React 19, Vite 6, strict TypeScript, Vitest with jsdom, Testing Library, lucide-react, and global CSS are already in use. Do not introduce another framework, state manager, router, or backend without a clear requirement.
-- Run application commands from the repository root. Install dependencies with `npm install` when needed: `npm run dev`, `npm run check`, `npm run check:cdk`, `npm test`, `npm run build`, `npm run preview`, `npm run format`, `npm run format:check`, `npm run verify`, and `npm run wt -- <command>`.
-- CDK commands run from `cdk/` after `npm ci` there. `npm run typecheck` (or `npm run check:cdk` from the root) is safe to run locally; `cdk synth`, `cdk diff`, `cdk deploy`, and `cdk destroy` are separate AWS operations requiring explicit approval.
-- Prettier is pinned in root `devDependencies` with `.prettierignore`. Use `npm run format` to format and `npm run verify` as the canonical local verification gate (formatting, root TypeScript, CDK TypeScript, Vitest, and Vite build).
+- Run application commands from the repository root. Install dependencies with `npm install` when needed: `npm run dev`, `npm run check`, `npm run check:cdk`, `npm test`, `npm run test:cdk`, `npm run build`, `npm run preview`, `npm run format`, `npm run format:check`, `npm run verify`, and `npm run wt -- <command>`.
+- CDK commands run from `cdk/` after `npm ci` there. `npm run typecheck` and `npm test` (or `npm run check:cdk` and `npm run test:cdk` from the root) are safe to run locally; `cdk synth`, `cdk diff`, `cdk deploy`, and `cdk destroy` are separate AWS operations requiring explicit approval.
+- Prettier is pinned in root `devDependencies` with `.prettierignore`. Use `npm run format` to format and `npm run verify` as the canonical local verification gate (formatting, root TypeScript, CDK TypeScript, Vitest, CDK assertion tests, and Vite build).
 - Do not edit `package-lock.json` manually or commit generated files such as `node_modules`, `dist`, `worktrees`, or `cdk/cdk.out`.
 
 ## Architecture and file map
@@ -29,8 +29,10 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - `tests/`: deterministic Vitest domain, adapter, and Testing Library interaction tests. Add focused per-feature test files beside the behavior being changed.
 - `scripts/worktree.mjs`: coordinator-integrated parallel worktree CLI (`npm run wt -- create|bootstrap|list|audit|verify|integrate|clean`) with exclusive write-scope leases stored under `<git-common-dir>/wt-leases/`.
 - `workflows/parallel_worktrees.py` and `workflows/README.md`: reusable Antigravity `run_workflow` fan-out script for parallel worktree workers.
-- `cdk/bin/aika.ts`: CDK entrypoint, context validation, stack environment, domain/certificate wiring, and the `dist/` asset path.
-- `cdk/lib/aika-stack.ts`: private retained S3, CloudFront/OAC, bucket deployment, Route 53 aliases, and outputs.
+- `cdk/bin/aika.ts`: CDK entrypoint, context validation, `dist/index.html` existence guard, stack environment, domain/certificate/GitHub OIDC wiring, and the `dist/` asset path.
+- `cdk/lib/aika-stack.ts`: private retained S3, CloudFront/OAC, bucket deployment, Route 53 aliases, least-privilege `GitHubDeployRole` (OIDC), and outputs.
+- `cdk/test/aika-stack.test.ts`: `aws-cdk-lib/assertions` tests verifying bucket privacy/retention, HTTPS/OAC, and OIDC least-privilege IAM rules.
+- `.github/workflows/ci.yml` and `.github/workflows/release.yml`: verification CI (no AWS mutations) and release-only OIDC production sync gated by the `production` GitHub Environment.
 - `cdk/cdk.json` and `cdk/cdk.context.json`: CDK context and deployment configuration. The context cache is intentionally tracked; review it before changes.
 - `cdk/README.md`: infrastructure runbook and deployed-resource/debugging reference.
 - `docs/carbon_mental_map.md`: historical audit snapshot; revalidate findings before acting on them.
@@ -88,7 +90,7 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 
 - Git permission and production deployment permission are independent. Never infer permission for `cdk deploy`, `cdk destroy`, cache invalidation, DNS changes, or other AWS mutations from `GO!`.
 - For an explicitly approved AWS update, follow `cdk/README.md`: create a fresh production build, inspect synth/diff, deploy, and verify the site. Never deploy merely to publish a commit.
-- Follow `docs/DEVELOPMENT.md` for the proposed release-only GitHub Actions design and backlog roadmap. No workflow is currently active; a push or release event must not bypass the documented production approval and AWS authorization gates.
+- `.github/workflows/ci.yml` runs verification on pushes and PRs without AWS credentials. `.github/workflows/release.yml` runs only on published GitHub releases and requires manual approval in the `production` GitHub Environment plus the deployed OIDC role; ordinary pushes never deploy to AWS.
 - The `v1.0.0` tag and GitHub release already exist. Do not rewrite them or silently change versions; use a subsequent semantic-version release when explicitly requested.
 
 ## Change workflow

@@ -100,15 +100,15 @@ The supplied audit is a triage list, not a set of completed changes. F-01 was re
 
 **Implemented:**
 
-- Pinned Prettier (`devDependencies`) with `.prettierignore`, plus root scripts `format`, `format:check`, `check:cdk`, `verify`, and `wt`.
+- Pinned Prettier (`devDependencies`) with `.prettierignore`, plus root scripts `format`, `format:check`, `check:cdk`, `test:cdk`, `verify`, and `wt`.
 - Extracted thin browser adapters (`src/adapters/*`), modular UI components (`src/components/*`), and tokenized modular stylesheets (`src/styles/tokens.css`, `layout.css`, `timer.css`, `panels.css`, `responsive.css`).
 - Added parallel worktree lifecycle/lease orchestration (`scripts/worktree.mjs`, `docs/ORCHESTRATION.md`, `docs/templates/worker-brief.md`, `workflows/parallel_worktrees.py`).
 - Expanded Vitest coverage across `tests/number-setting.test.tsx`, `tests/useTimer.test.ts`, `tests/audio.test.ts`, `tests/timer-dial.test.tsx`, `tests/storage.test.ts`, `tests/csv.test.ts`, and `tests/app.test.tsx`.
+- Added CDK assertion tests (`cdk/test/aika-stack.test.ts`), `dist/index.html` pre-synth guard, least-privilege GitHub OIDC role (`GitHubDeployRole`), and GitHub Actions workflows (`.github/workflows/ci.yml` and `.github/workflows/release.yml`).
 
-**Still proposed (not yet implemented):**
+**Still pending (external AWS / GitHub activation):**
 
-- GitHub Actions verification CI workflow (`.github/workflows/ci.yml`) running `npm run verify` on pushes and PRs without AWS mutations.
-- CDK assertion tests (`aws-cdk-lib/assertions`).
+- Deploy the updated CDK stack (with explicit approval) to provision `aika-viestin-github-deploy` in AWS, and configure the `production` GitHub Environment with required reviewers and outputs per [cdk/README.md](../cdk/README.md).
 
 ## 8. Execution roadmap
 
@@ -136,16 +136,17 @@ The audit also suggests dynamic browser titles, screen wake lock during active s
 From the repository root:
 
 ```bash
-npm run verify                # canonical gate: format:check + check + check:cdk + test + build
+npm run verify                # canonical gate: format:check + check + check:cdk + test + test:cdk + build
 npm run format                # format with pinned Prettier
 npm run check                 # strict application TypeScript
 npm run check:cdk             # CDK TypeScript
 npm test                      # Vitest domain, adapter, and UI tests
+npm run test:cdk              # CDK infrastructure assertion tests
 npm run build                 # typecheck + Vite production build
 npm run preview               # optional local production preview
 npm run wt -- --help          # parallel worktree lifecycle & lease CLI
 ```
 
-Re-run `npm run verify` after changes and report any failures honestly. No GitHub Actions CI workflow is active yet.
+Re-run `npm run verify` after changes and report any failures honestly. `.github/workflows/ci.yml` enforces `npm run verify` on pushes and PRs without AWS mutations; `.github/workflows/release.yml` deploys only published releases after manual `production` environment approval.
 
 For a real AWS update, follow `cdk/README.md` and require separate explicit approval: build fresh `dist/`, review `cdk synth`/`cdk diff`, deploy, and verify the public site. A tag, GitHub release, force-push, history rewrite, or AWS deployment/destruction is never implied by `GO!`.
