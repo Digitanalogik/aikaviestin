@@ -7,7 +7,7 @@
 - **Product:** Aika Viestin (`aika-viestin`), a local-first timer workspace with Stopwatch, Countdown, Pomodoro, and Intervals modes, deployed live to [https://aika.viest.in/](https://aika.viest.in/).
 - **Repository:** `git@github.com:Digitanalogik/aikaviestin.git` (Git SHA-256 object format), branch `main`.
 - **Live site:** [https://aika.viest.in/](https://aika.viest.in/).
-- **Releases & versioning:** `v1.0.0` was tagged at `9a5c9ff`; `package.json` (`aika-viestin@1.1.0`), `cdk/package.json` (`aika-infra@1.1.0`), and the sidebar badge (`v1.1.0`) are aligned for `v1.1.0`.
+- **Releases & versioning:** `v1.0.0` was tagged at `9a5c9ff`; `v1.1.0` shipped via GitHub OIDC; `package.json` (`aika-viestin@1.1.1`), `cdk/package.json` (`aika-infra@1.1.1`), and the sidebar badge (`v1.1.1`) are aligned for `v1.1.1`.
 - **Runtime:** Node.js `>=22.12.0`, npm, React 19, strict TypeScript, Vite 6, Vitest 5/jsdom, Testing Library, lucide-react, and modular tokenized CSS.
 - **Infrastructure & delivery:** AWS CDK 2.280 (`AikaStack` in `eu-north-1`) provisions a private retained S3 bucket, CloudFront with OAC, Route 53 aliases for `aika.viest.in` (using the `us-east-1` `*.viest.in` ACM cert), and the least-privilege GitHub OIDC deploy role (`aika-viestin-github-deploy`). `.github/workflows/ci.yml` verifies pushes/PRs, and `.github/workflows/release.yml` deploys published releases after manual `production` Environment approval.
 - **Product boundaries:** no backend, accounts, tracking, or remote timer data. Active sessions and laps are ephemeral; settings, sound preference, and custom presets stay in browser `localStorage` under the compatibility key `timer-lab:v1`.
@@ -35,7 +35,9 @@ The 40 ms loop in `useTimer.ts` is a refresh/settlement schedule, **not** the cl
 | `src/hooks/useTimer.ts`                        | React bridge: memoized phases, monotonic sampling, completion settlement, and session reset on plan changes.                                   |
 | `src/App.tsx`                                  | Thin top-level UI coordinator: preferences, keyboard shortcuts, sound trigger, and panel wiring. Keep calculations in the domain.              |
 | `src/modes.ts`                                 | Mode display metadata and phase-kind labels.                                                                                                   |
-| `src/adapters/*`                               | Isolated browser adapters (`audio.ts`, `csv.ts`, `fullscreen.ts`).                                                                             |
+| `src/adapters/*`                               | Isolated browser adapters (`audio.ts`, `csv.ts`, `fullscreen.ts`, `pwa.ts`).                                                                   |
+| `src/pwa/serviceWorkerSource.ts`               | Pure build-time Service Worker generator emitting `dist/sw.js` with deterministic cache versions and precache asset list.                      |
+| `public/*`                                     | Static brand icons (`favicon.svg`, `icon-192.png`, `icon-512.png`) and Web App Manifest (`manifest.webmanifest`).                              |
 | `src/components/*`                             | Modular UI panels (`NumberSetting`, `Sidebar`, `Topbar`, `TimerDial`, `SettingsPanel`, `PresetsPanel`, `SessionTimeline`).                     |
 | `src/styles/*`                                 | Modular CSS entrypoint (`app.css`) importing `tokens.css`, `layout.css`, `timer.css`, `panels.css`, and `responsive.css` (1150/850/680/390px). |
 | `src/main.tsx`, `index.html`, `vite.config.ts` | React mount, HTML entry, React plugin, and Vitest jsdom configuration.                                                                         |
@@ -89,11 +91,11 @@ The supplied audit is a triage list, not a set of completed changes. F-01 was re
 ### P2 — accessibility, performance, and infrastructure hardening
 
 - **F-08 (resolved):** Stopwatch caption now reflects `MINUTES · SECONDS · CENTISECONDS` under 1h and `HOURS · MINUTES · SECONDS · CS` at 1h+ with `role="timer"` in [TimerDial.tsx](../src/components/TimerDial.tsx) (`tests/timer-dial.test.tsx`); mobile nav exposes `aria-expanded`, `aria-controls`, `Escape` dismissal, and off-canvas `visibility: hidden` ([Topbar.tsx](../src/components/Topbar.tsx), [Sidebar.tsx](../src/components/Sidebar.tsx), [responsive.css](../src/styles/responsive.css)); sidebar mode buttons expose `MODES[id].description` via `title`.
-- **F-09 (open):** consider a favicon and offline PWA support, explicit S3 cache/error-response behavior, a self-only CSP, and a pre-deploy guard that verifies a fresh `dist/index.html`. AWS identifiers in the existing runbook are operational metadata, not secrets to copy into new docs; retain appropriate billing and IAM guardrails.
+- **F-09 (in progress):** SVG favicon (`public/favicon.svg`), installable offline-first PWA (`public/manifest.webmanifest`, `icon-192.png`, `icon-512.png`, build-time precaching `dist/sw.js`), split S3 `Cache-Control` headers in `.github/workflows/release.yml`, and the `dist/index.html` pre-synth guard in `cdk/bin/aika.ts` are implemented. Remaining optional hardening: CloudFront custom error responses and a self-only CSP header.
 
 ### P3 — documentation and maintainability debt (resolved)
 
-- **F-10 (resolved):** Agent rules, README, knowledge bank, orchestration guide, and CDK runbook are calibrated to the live **Aika Viestin** (`https://aika.viest.in`) identity; package metadata (`aika-viestin@1.1.0`, `aika-infra@1.1.0`) and sidebar version (`v1.1.0`) are aligned; Prettier is pinned in `devDependencies`; and styles use semantic tokens in `src/styles/tokens.css`.
+- **F-10 (resolved):** Agent rules, README, knowledge bank, orchestration guide, and CDK runbook are calibrated to the live **Aika Viestin** (`https://aika.viest.in`) identity; package metadata (`aika-viestin@1.1.1`, `aika-infra@1.1.1`) and sidebar version (`v1.1.1`) are aligned; Prettier is pinned in `devDependencies`; and styles use semantic tokens in `src/styles/tokens.css`.
 
 ## 7. Agent tooling and remaining CI improvements
 

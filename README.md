@@ -38,7 +38,7 @@ For CDK typechecking, run `cd cdk && npm run typecheck` after installing the CDK
 - Intervals: optional preparation, `N` work phases, and recovery between rounds, with no rest after the final work phase.
 - Monotonic `performance.now()` timekeeping so hidden-tab throttling does not accumulate clock drift.
 - Three bundled presets plus custom presets, with settings and preferences persisted in `localStorage`.
-- Sound toggle, fullscreen, responsive layout, and keyboard shortcuts (`Space`, `R`, `L`).
+- Sound toggle, fullscreen, responsive layout, keyboard shortcuts (`Space`, `R`, `L`), custom SVG favicon, and installable offline-first PWA support (`manifest.webmanifest` + build-time precaching Service Worker).
 - Active timers and laps are deliberately **not** restored after reload; settings, sound preference, and custom presets are restored.
 
 ## Architecture
@@ -47,7 +47,7 @@ For CDK typechecking, run `cd cdk && npm run typecheck` after installing the CDK
 
 The UI's 40 ms interval is a **refresh schedule, not the source of time**. The domain engine derives the current phase from elapsed monotonic milliseconds, including when several phases elapse between refreshes. Keep new timing logic in the domain and browser side effects in the React/browser layers.
 
-The [knowledge bank](docs/KNOWLEDGE_BANK.md) records phase rules, persistence constraints, resolved fixes, and future roadmap proposals. Package metadata (`aika-viestin@1.1.0`), infrastructure (`aika-infra@1.1.0`), and the UI version badge (`v1.1.0`) are aligned for the `v1.1.0` release, while `localStorage` intentionally retains the `timer-lab:v1` compatibility key so existing users keep their saved settings and presets.
+The [knowledge bank](docs/KNOWLEDGE_BANK.md) records phase rules, persistence constraints, resolved fixes, and future roadmap proposals. Package metadata (`aika-viestin@1.1.1`), infrastructure (`aika-infra@1.1.1`), and the UI version badge (`v1.1.1`) are aligned for the `v1.1.1` release, while `localStorage` intentionally retains the `timer-lab:v1` compatibility key so existing users keep their saved settings and presets.
 
 ## Known status and maintenance
 

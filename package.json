@@ -1,7 +1,15 @@
 {
   "name": "aika-viestin",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
+  "description": "Aika Viestin — local-first, offline-capable timer workspace with Stopwatch, Countdown, Pomodoro, and Intervals modes.",
+  "author": "Tatu Soininen",
+  "license": "MIT",
+  "homepage": "https://aika.viest.in",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Digitanalogik/aikaviestin.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",

@@ -22,7 +22,9 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - `src/domain/storage.ts`: localStorage persistence, settings normalization, built-in presets, and custom-preset validation.
 - `src/App.tsx`: thin UI state coordinator wiring `useTimer`, preferences, keyboard shortcuts, sound effects, and panel components. Keep timer calculations in the domain rather than adding them here.
 - `src/modes.ts`: mode metadata and phase-kind display labels.
-- `src/adapters/`: browser-side adapters (`audio.ts`, `csv.ts`, `fullscreen.ts`). Keep DOM/Web API side effects isolated here.
+- `src/adapters/`: browser-side adapters (`audio.ts`, `csv.ts`, `fullscreen.ts`, `pwa.ts`). Keep DOM/Web API side effects isolated here.
+- `src/pwa/serviceWorkerSource.ts`: pure build-time Service Worker precache generator imported by `vite.config.ts` to emit `dist/sw.js` with content-derived cache names.
+- `public/`: static PWA assets (`favicon.svg`, `icon-192.png`, `icon-512.png`, `manifest.webmanifest`) copied verbatim to `dist/`.
 - `src/components/`: modular UI panels (`NumberSetting.tsx`, `Sidebar.tsx`, `Topbar.tsx`, `TimerDial.tsx`, `SettingsPanel.tsx`, `PresetsPanel.tsx`, `SessionTimeline.tsx`) designed for parallel, low-conflict edits.
 - `src/styles/`: modular CSS entrypoint (`app.css`) importing design tokens (`tokens.css`), layout (`layout.css`), dial/actions (`timer.css`), side/bottom panels (`panels.css`), and responsive/reduced-motion rules (`responsive.css`) with breakpoints at 1150, 850, 680, and 390 px. Preserve keyboard focus styles, mobile navigation, and reduced-motion support.
 - `src/main.tsx`, `index.html`, `vite.config.ts`: React mount, HTML entry, React plugin, and Vitest jsdom configuration. Tests are included from `tests/**/*.test.ts` and `tests/**/*.test.tsx`.
