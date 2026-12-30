@@ -1,113 +1,115 @@
 # Aika Viestin — Development, Backlog & Delivery Principles
 
-> Synthesized from `docs/carbon_mental_map.md` and the current repository conventions. The mental map is an audit snapshot, not a live status report: it records `v1.0.0` at `9a5c9ff`, two failing UI tests, and other findings that must be revalidated before work. This document proposes operating policy; it does not authorize a commit, push, release, or AWS change.
+> Living roadmap, backlog, and delivery policy for **Aika Viestin** (`https://aika.viest.in/`), current as of live release **`v1.1.1`**. Historical audit context lives in `docs/carbon_mental_map.md` (snapshot from `v1.0.0` at `9a5c9ff`). This document governs engineering policy and backlog prioritization; it does not authorize a commit, push, release, or AWS mutation.
 
 ## 1. Engineering principles
 
-1. **Protect the product contract.** Aika Viestin remains local-first, with no backend, accounts, tracking, or remote timer data. Preserve monotonic `performance.now()` timing, pure domain calculations, phase ordering, formatting, the `timer-lab:v1` storage key, and ephemeral active sessions/laps unless a migration is explicitly requested.
-2. **Make a green baseline a release gate.** Fix F-01 before adding automation that could deploy a known-broken tree. Every release candidate needs passing application/CDK typechecks, tests, formatting, and a production build; report failures honestly.
+1. **Protect the product contract.** Aika Viestin remains local-first, with no backend, accounts, tracking, or remote timer data. Preserve monotonic `performance.now()` timing for duration modes, pure domain calculations, phase ordering, formatting, the `timer-lab:v1` storage key, and ephemeral active sessions/laps unless a migration or explicit feature spec says otherwise.
+2. **Keep `npm run verify` green as a non-negotiable gate.** Every release candidate must pass Prettier formatting, strict application TypeScript, CDK TypeScript, Vitest (`npm test`), CDK assertion tests (`npm run test:cdk`), and the Vite production build (`npm run build`) on the same SHA.
 3. **Keep changes small and reversible.** Prefer one coherent behavior change with focused regression tests over broad rewrites. A refactor must not silently change timer, storage, accessibility, or deployment behavior.
 4. **Respect boundaries.** Keep React/DOM and browser side effects out of `src/domain/`; keep UI-side timekeeping out of the domain; keep AWS mutations out of ordinary application changes and CI.
 5. **Treat accessibility and keyboard behavior as behavior.** Preserve exact accessible names, focus styles, native button behavior, responsive navigation, and reduced-motion support. Add interaction tests when changing controls.
-6. **Use evidence, not audit labels, to close work.** Re-read the relevant code and tests, reproduce the issue, define acceptance criteria, and link the result. Audit findings are candidates for triage, not automatic instructions.
-7. **Reduce blast radius.** Build once for a release, deploy only the intended SHA, use a production approval gate, prevent overlapping deployments, and define a rollback path before deploying.
-8. **Keep context current.** Update the relevant docs when architecture, commands, storage, or operational policy changes. Do not rewrite the historical audit to imply that findings were fixed.
+6. **Use evidence, not audit labels, to close work.** Re-read the relevant code and tests, reproduce the issue, define acceptance criteria, and link the result. Audit findings and unapproved roadmap ideas are not automatic instructions.
+7. **Reduce blast radius.** Build once for a release, deploy only the exact verified tag SHA, require manual approval in the `production` GitHub Environment, prevent overlapping deployments, and maintain a documented rollback path.
+8. **Keep context current.** Update the relevant docs when architecture, commands, storage, or operational policy changes. Do not rewrite the historical audit (`docs/carbon_mental_map.md`).
 
 ## 2. Context and source of truth
 
-- `docs/carbon_mental_map.md`: historical mental map and full audit; useful context, but its health snapshot and line references may drift.
-- `docs/KNOWLEDGE_BANK.md`: curated architecture, invariants, and triage reference; update it when the system changes.
-- `docs/DEVELOPMENT.md`: forward-looking development, backlog, and delivery policy (this document).
+- `docs/carbon_mental_map.md`: frozen historical audit snapshot (`v1.0.0` at `9a5c9ff`); useful historical baseline, not live status.
+- `docs/KNOWLEDGE_BANK.md`: curated architecture, invariants, resolved audit record, and feature reference; update it when the system changes.
+- `docs/DEVELOPMENT.md`: forward-looking development principles, roadmap, approved backlog, and live CI/CD delivery policy (this document).
 - `docs/ORCHESTRATION.md`: distributed parallel worktree orchestration rules, exclusive write-scope leases, and coordinator integration protocol.
-- `AGENTS.md`: operational rules for agents and maintainers, including Git authorization.
-- GitHub Issues and code/tests: authoritative records of current work and behavior. A finding is not complete because it appears in a document.
+- `AGENTS.md`: operational rules for AI agents and human maintainers, including `GO!` and AWS boundaries.
+- GitHub Issues, Releases, and code/tests: authoritative records of active work and shipped behavior.
 
-## 3. Roadmap with explicit exit gates
+## 3. Roadmap & milestone status
 
-The phases are a sequence of evidence-based milestones, not a commitment to deploy at the end of each phase. A maintainer must approve each release separately.
-
-| Phase                                          | Scope                                                                                                                                                                                                                                                                                               | Exit gate                                                                                                                            |
-| :--------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
-| **0 — Stabilize the baseline**                 | Resolve F-01, restore green tests, fix formatting, pin Prettier, add `npm run verify`, and add pull-request/push CI (`.github/workflows/ci.yml`, no AWS deployment job) — implemented locally.                                                                                                      | Application and CDK typechecks, tests, formatting, and production build all pass on the same SHA in local and CI runs.               |
-| **1 — Correctness and UX**                     | F-02 through F-08 resolved locally with regression tests (editing, preset lock + mode-scoped apply, synchronous derived reset, shortcuts + zero-countdown guard, gesture-unlocked audio, running-only refresh loop, dial caption, and mobile nav A11y). A patch release requires separate approval. | No known release-blocking or data-loss regressions; interaction and boundary tests pass. A patch release requires separate approval. |
-| **2 — Maintainability and platform hardening** | Modular UI/adapters, semantic design tokens, expanded storage/hook/CDK assertion tests, and `dist/index.html` pre-synth guard implemented locally. Remaining: CloudFront CSP & custom error-response hardening (F-09).                                                                              | Changes are independently testable, infrastructure diffs are understood, and no broad refactor changes timer semantics.              |
-| **3 — Automated release delivery**             | Implemented `.github/workflows/release.yml` (release-only OIDC S3 + CloudFront sync with split cache headers and post-deploy smoke test) and CDK `GitHubDeployRole`. Remaining: approved `cdk deploy` to provision the role and GitHub `production` Environment setup.                              | A release rehearsal succeeds with approved credentials and a reviewed CDK plan; ordinary pushes never deploy.                        |
-| **4 — Optional product capabilities**          | SVG favicon and installable offline-first PWA (`manifest.webmanifest` + build-time precaching `sw.js`) implemented. Remaining candidates (wake lock, dynamic titles, richer notifications, shareable preset links, lap insights) require product approval.                                          | Each feature has an explicit specification, accessibility/persistence decisions, tests, and rollout/rollback notes.                  |
-
-A phase may be reordered for user impact, but F-01 should not be skipped while CI or deployment automation is being enabled.
+| Phase                                          | Status (as of `v1.1.1`) | Scope & delivered milestones                                                                                                                                                                                                                                               | Exit gate                                                                                                                                  |
+| :--------------------------------------------- | :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| **0 — Stabilize the baseline**                 | **Complete (`v1.1.0`)** | Resolved F-01, pinned Prettier, added `npm run verify`, and activated `.github/workflows/ci.yml` (`actions/checkout@v7` for Git SHA-256, zero AWS access).                                                                                                                 | App & CDK typechecks, tests, formatting, and production build pass locally and in CI on the same SHA.                                      |
+| **1 — Correctness and UX**                     | **Complete (`v1.1.0`)** | Resolved F-02 through F-08 with regression tests (number input editing, preset lock + mode-scoped apply, synchronous derived reset, shortcuts + `00:00` Space guard, unlocked audio, running-only loop, dial caption, mobile nav A11y).                                    | Zero known P0/P1 regressions; boundary and interaction suites pass (`40/40` Vitest tests).                                                 |
+| **2 — Maintainability and platform hardening** | **In progress**         | Delivered: modular UI/adapters/styles, semantic design tokens, parallel worktree CLI/workflow, CDK assertion tests, `dist/index.html` guard, SVG favicon, offline PWA, and split S3 cache headers (`v1.1.1`). Remaining: CloudFront CSP & custom error responses (`F-09`). | Changes remain independently testable with CDK assertions; infrastructure diffs reviewed before deploy.                                    |
+| **3 — Automated release delivery**             | **Complete (`v1.1.0`)** | Live `.github/workflows/release.yml` using least-privilege CDK OIDC role (`aika-viestin-github-deploy` pinned to GitHub immutable subject) gated by `production` Environment approval; verified live on `v1.1.0` & `v1.1.1`.                                               | Release deploys exact verified tag SHA after manual approval and passes `https://aika.viest.in/` smoke test; ordinary pushes never deploy. |
+| **4 — Product capabilities (`v1.2.0+`)**       | **Planned**             | **Approved next feature:** **Time Remaining to Timestamp** (decided — see Section 7, not yet implemented). Remaining candidate ideas (wake lock, dynamic tab title, preset summaries, lap badges, richer audio/notifications, shareable links) await product approval.     | Each feature ships with explicit domain/UI/persistence specs, deterministic tests, accessibility review, and updated docs.                 |
 
 ## 4. Backlog management
 
 ### Issue policy
 
-- Create one GitHub Issue per independently deliverable concern rather than one large “implement the audit” issue. Link the relevant F-ID from the mental map.
-- Use labels such as `release-blocker`, `bug`, `accessibility`, `performance`, `infrastructure`, `deployment`, `docs`, `feature`, and `needs-verification`.
-- Priority meanings: **P0/release-blocker** = failing verification or a production safety issue; **P1** = correctness, state, or potential data-loss risk; **P2** = UX, performance, and hardening; **P3** = documentation/tooling/maintenance debt.
-- Every issue should record the current evidence, expected behavior, acceptance criteria, tests, rollout considerations, and rollback approach. Mark unconfirmed audit hypotheses `needs-verification` until reproduced.
-- Do not close an issue solely because a recommendation was read. Close it with a linked change and passing evidence, then update the knowledge base if the system-level understanding changed.
-- Keep optional feature ideas separate from repair work until a product decision is recorded. Do not silently change the package name/version or rewrite `v1.0.0` to resolve metadata drift.
+- Create one focused issue or worktree slice per independently deliverable concern rather than one monolithic "implement the roadmap" task.
+- Use clear labels (`bug`, `accessibility`, `performance`, `infrastructure`, `deployment`, `docs`, `feature`, `release-blocker`).
+- Priority meanings: **P0** = broken verification or production safety risk; **P1** = correctness, state, or data-loss risk; **P2** = hardening, UX, or approved feature delivery; **P3** = maintenance/documentation debt.
+- Close work only with passing verification evidence (`npm run verify`) and updated docs where architecture or behavior changed.
+- Keep unapproved candidate ideas clearly separated from approved backlog decisions. Never rewrite published semantic-version tags (`v1.0.0`, `v1.1.0`, `v1.1.1`).
 
-### Initial triage map
+### Audit triage status (from `v1.0.0` audit)
 
-| Work      | Suggested handling                                                                                                                    |
-| :-------- | :------------------------------------------------------------------------------------------------------------------------------------ |
-| F-01      | P0 release blocker; fix accessible label association and make the existing UI tests green.                                            |
-| F-02–F-07 | Separate P1 issues with focused regression tests; revalidate F-03/F-04 before changing preset or session semantics.                   |
-| F-08      | P2 accessibility/copy issues, including mobile navigation and the Stopwatch caption.                                                  |
-| F-09      | Split into cache/error-response, CSP, stale-build protection, favicon/PWA, and AWS guardrail issues; do not treat them as one change. |
-| F-10      | Keep resolved documentation work distinct from remaining package-version, sidebar-version, design-token, and tooling debt.            |
-| CI/CD     | Add issues for the verification gate, CI, release workflow, OIDC/IAM, production environment, cache policy, and smoke testing.        |
+| ID        | Status                           | Shipped / remaining scope                                                                                                                                                                             |
+| :-------- | :------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F-01      | **Resolved (`v1.1.0`)**          | Explicit `<label htmlFor>` + `aria-describedby` in `NumberSetting.tsx`.                                                                                                                               |
+| F-02–F-07 | **Resolved (`v1.1.0`)**          | Input editing, preset lock + mode-scoped apply, sync `useTimer` reset, shortcuts, unlocked audio, running-only loop.                                                                                  |
+| F-08      | **Resolved (`v1.1.0`)**          | Stopwatch caption + `role="timer"`, mobile nav A11y (`aria-expanded`, `Escape`, off-canvas `visibility`), mode tooltips.                                                                              |
+| F-09      | **Partially done (`v1.1.1`)**    | Done: SVG favicon, offline PWA (`sw.js`, `manifest.webmanifest`, icons), split S3 `Cache-Control`, `dist/` pre-synth guard. Remaining: CloudFront self-only CSP header and custom 404/error response. |
+| F-10      | **Resolved (`v1.1.0`–`v1.1.1`)** | Aligned `aika-viestin` metadata (`1.1.1`), pinned Prettier, semantic CSS tokens, full docs + HTML/OG/JSON-LD metadata.                                                                                |
+| CI/CD     | **Resolved (`v1.1.0`)**          | Live `ci.yml` + release-only OIDC `release.yml` + CDK `GitHubDeployRole` + CDK assertions (`test:cdk`).                                                                                               |
 
-## 5. GitHub Actions and AWS delivery principles
+## 5. GitHub Actions and AWS delivery model (live)
 
-### Current state and terminology
+### Active workflows and architecture
 
-- `.github/workflows/ci.yml` (verification-only, using `actions/checkout@v7` for this SHA-256 repository) and `.github/workflows/release.yml` (release-only OIDC S3 + CloudFront sync) are active on `main`; `AikaStack` provisions `aika-viestin-github-deploy`, and the protected `production` GitHub Environment gates `v*` release deployments (see [cdk/README.md](../cdk/README.md)).
-- The existing CDK `BucketDeployment` uploads `dist/` and already configures a CloudFront invalidation for `/*`. A normal `cdk deploy` should not need a second, duplicate invalidation unless a manual upload or a specific operational requirement calls for one.
-- The current single-distribution S3/CloudFront setup is an **in-place content update**, not a true zero-downtime rolling deployment. If rolling/blue-green delivery is a requirement, specify a separate infrastructure design rather than claiming that a workflow alone provides it.
+- **`.github/workflows/ci.yml`** runs on pushes to `main` and pull requests (`actions/checkout@v7` for this Git SHA-256 repository, `permissions: contents: read`, zero AWS credentials). It installs root + CDK dependencies and runs `npm run verify`.
+- **`.github/workflows/release.yml`** runs **only** on `release: [published]`:
+  1. `verify-and-build` validates semantic version format (`^vMAJOR.MINOR.PATCH$`), checks out the exact release tag via `actions/checkout@v7`, runs `npm run verify`, confirms `dist/index.html`, and uploads the verified `dist/` artifact.
+  2. `deploy-production` requires manual approval in the `production` GitHub Environment (tag rule `v*`), runs under non-canceling `concurrency: production-deploy`, authenticates to AWS via OIDC (`aika-viestin-github-deploy` pinned to GitHub's immutable subject `repo:Digitanalogik@45005414/aikaviestin@1517287422:environment:production`), syncs hashed `dist/assets/*` (`public,max-age=31536000,immutable`) and root files including `index.html` and `sw.js` (`no-cache,must-revalidate`), creates and waits for a `/*` CloudFront invalidation, and runs an HTTP 200 + title smoke test against `https://aika.viest.in/`.
+- **Infrastructure changes (`cdk/`):** remain human-reviewed `cdk diff` + `cdk deploy` operations with explicit approval; GitHub Actions only syncs static content and invalidates CloudFront.
+- **In-place delivery note:** the S3/CloudFront setup performs an in-place content update (uploading new hashed assets before updating `index.html` and pruning old assets). Rollback is performed by redeploying a previous approved release artifact; never use `cdk destroy` as a rollback (the S3 bucket uses `RETAIN`).
 
 ### Event policy
 
-| Event                                                   | Verification CI                    | AWS production mutation                                        |
-| :------------------------------------------------------ | :--------------------------------- | :------------------------------------------------------------- |
-| Pull request                                            | Required                           | Never                                                          |
-| Push to a feature branch or `main`                      | Required                           | Never                                                          |
-| Tag creation without an approved release process        | Optional verification              | Never by default                                               |
-| Approved published release / chosen release tag trigger | Required for the exact release SHA | Allowed only after the production environment approval         |
-| Manual maintenance workflow                             | As required                        | Explicit maintainer action only; never part of ordinary pushes |
-
-Choose **one** release deployment trigger—preferably an approved published GitHub release, or a tag push if the team prefers tag-driven releases. Do not enable both release and tag triggers for the same deployment, which could cause duplicate updates.
-
-### Workflow responsibilities
-
-1. **Verification workflow:** install root and CDK dependencies with `npm ci`; run formatting, application typechecking, tests, production build, and CDK typechecking. Once added, use one canonical `npm run verify` script; until then, run the existing scripts individually. This workflow must never call `cdk deploy`, `cdk destroy`, or a mutating AWS CLI command.
-2. **Release verification:** verify that the release tag names a unique semantic version, check out that exact tag/SHA, align release metadata in an approved change, and require the green verification result for that SHA. A release event must not deploy an unrelated default-branch checkout.
-3. **Production deployment job:** use a protected GitHub `production` environment with required reviewers. Use GitHub OIDC to assume a least-privilege AWS deployment role; do not store long-lived AWS access keys in the repository or workflow secrets.
-4. **Plan and deploy:** build fresh `dist/`, verify that `dist/index.html` exists, synthesize and inspect the CDK plan/diff, then deploy only with the approved role and reviewed approval settings. Prevent overlapping runs with a non-canceling production concurrency group.
-5. **Cache and smoke test:** let the CDK deployment perform its configured `/*` invalidation, verify the invalidation/status and CloudFront outputs, then check `https://aika.viest.in/` and its assets/title. If a manual S3 upload is ever used instead, create and verify an explicit CloudFront invalidation as a separate reviewed step.
-6. **Rollback:** redeploy the previous approved release artifact or distribution configuration. Do not use `cdk destroy` as a routine rollback; the bucket has `RETAIN` semantics and destruction is a separate destructive operation.
+| Event                                            | Verification CI                             | AWS production mutation                                |
+| :----------------------------------------------- | :------------------------------------------ | :----------------------------------------------------- |
+| Pull request                                     | Required (`ci.yml`)                         | Never                                                  |
+| Push to a feature branch or `main`               | Required (`ci.yml`)                         | Never                                                  |
+| Tag creation without publishing a GitHub Release | Optional                                    | Never                                                  |
+| Published GitHub Release (`vMAJOR.MINOR.PATCH`)  | Required for the exact release SHA          | Allowed only after `production` Environment approval   |
+| Infrastructure change (`cdk/`)                   | `npm run verify` (`check:cdk` + `test:cdk`) | Explicit local `cdk diff` + approved `cdk deploy` only |
 
 ## 6. Release checklist
 
-Before any production release, a maintainer should be able to answer **yes** to all of these:
+Before publishing any new production release (`v1.1.2`, `v1.2.0`, etc.):
 
-- [ ] The intended SHA has passing formatting, application/CDK typechecks, tests, and production build results.
-- [ ] F-01 and any other release-blocking issues are closed with evidence; no known failing test is being ignored.
-- [ ] Package name/version, sidebar version, Git tag, and release metadata are intentionally aligned in an approved release change.
-- [ ] A unique semantic-version tag/release has been explicitly approved; `v1.0.0` has not been rewritten.
-- [ ] The release workflow checks out the exact release SHA and builds fresh assets.
-- [ ] The production environment approval and least-privilege OIDC role are in place.
-- [ ] The CDK plan/diff has been reviewed, including any infrastructure changes.
-- [ ] CloudFront invalidation and post-deploy smoke checks have a defined verification step.
-- [ ] A rollback to the previous approved release is documented, and no destructive stack operation is planned.
-- [ ] Backlog issues and relevant documentation are updated after the release outcome is known.
+- [ ] The intended SHA passes `npm run verify` locally and in `CI Verification` (formatting, app + CDK TypeScript, Vitest, CDK assertions, Vite build).
+- [ ] Package versions (`package.json`, `cdk/package.json`, lockfiles), sidebar version badge (`src/components/Sidebar.tsx`), and docs are aligned for the target version.
+- [ ] A new unique semantic-version tag is chosen; published tags (`v1.0.0`, `v1.1.0`, `v1.1.1`) are never rewritten.
+- [ ] If any `cdk/` infrastructure changed, `cdk diff` was reviewed and deployed separately before releasing.
+- [ ] The `production` GitHub Environment gate is reviewed and approved after `verify-and-build` succeeds.
+- [ ] Live endpoints (`/`, `/favicon.svg`, `/manifest.webmanifest`, `/sw.js`) and smoke checks pass on `https://aika.viest.in/`.
+- [ ] Backlog docs (`docs/DEVELOPMENT.md`, `docs/KNOWLEDGE_BANK.md`) are updated after release.
 
-## 7. Immediate next backlog items
+## 7. Active backlog & approved next work (post-`v1.1.1`)
 
-1. **Baseline gate:** F-01 and the canonical local/CI verification command.
-2. **Correctness:** independent P1 issues for F-02 through F-07, with regression tests and explicit lock/preset/session semantics.
-3. **Delivery design:** CI without AWS mutations, then a separately approved release workflow with OIDC and production environment protection.
-4. **Platform hardening:** stale-build guard, cache/error-response policy, CSP, CDK assertions, and a decision on whether true rolling delivery is actually required.
-5. **Product capabilities:** only after the maintainers approve scope, persistence, accessibility, and rollout behavior.
+### Approved product decision — New feature for Aika Viestin (not yet implemented)
 
-Implementing workflow files, configuring GitHub environments/OIDC, and changing AWS IAM or production resources are separate implementation tasks requiring explicit approval. They are not performed by this principles document.
+> **Decision recorded (2026-12-30):** It has been decided to add **one new feature** in **Aika Viestin**: a **Time Remaining to Timestamp** timer mode (counting down to a specific target date and time — for example, time left until the year changes on `2027-01-01 00:00:00`, or time left until Christmas 2027 on `2027-12-25 00:00:00`). **Do not implement until scheduled and explicitly kicked off.**
+
+Design notes and invariants to preserve when implementing **Time Remaining to Timestamp**:
+
+- **Pure domain boundary (`src/domain/timer.ts`):** Because this timer targets an absolute wall-clock instant (`targetEpochMs`), pure domain functions must accept an explicit `nowEpochMs: number` argument (never call `Date.now()` inside `src/domain/timer.ts`) so tests stay 100% deterministic across timezones, DST transitions, and leap years. Duration modes (`stopwatch`, `countdown`, `pomodoro`, `intervals`) must continue using monotonic `performance.now()`.
+- **Boundary & completion rules:** Remaining time clamps at `0` (never negative); selecting a timestamp in the past shows a clear validation state or completed state rather than negative time.
+- **Multi-day formatting:** Support long-horizon countdowns cleanly (e.g., `Days · Hours · Minutes · Seconds` for multi-day targets like Christmas 2027, transitioning smoothly into `HH:MM:SS` under 24 hours) without altering existing `formatTime()` behavior for the original four modes.
+- **Local-first persistence (`timer-lab:v1`):** Remain backward compatible with existing `timer-lab:v1` storage (`normalizeSettings()` must safely default target-timestamp settings when older data is loaded); support quick target presets (e.g., next New Year, custom date/time + optional event label).
+- **Testing & accessibility:** Add deterministic unit tests for exact midnight/year-change rollovers, multi-month targets, past timestamps, timezone/clock jumps, keyboard accessibility, and responsive layout.
+
+### Remaining platform hardening (`F-09`)
+
+1. **CloudFront Content-Security-Policy (CSP):** Add a custom `ResponseHeadersPolicy` in `cdk/lib/aika-stack.ts` with a strict self-only CSP (accounting cleanly for inline JSON-LD and timeline flex-grow styling) plus CDK assertion coverage in `cdk/test/aika-stack.test.ts`.
+2. **CloudFront custom error responses:** Replace raw S3 XML `403 AccessDenied` responses on unknown paths with a clean fallback or 404 page.
+
+### Unapproved candidate ideas (require separate product decision)
+
+- Dynamic browser tab `<title>` showing active countdown/phase progress.
+- Screen Wake Lock API (`src/adapters/wakeLock.ts`) during active sessions on mobile/tablets.
+- Human-readable preset summaries (e.g. `25/5/15m × 4`) in `PresetsPanel.tsx`.
+- Stopwatch fastest/slowest lap highlights when `laps.length >= 3`.
+- Richer multi-tone Web Audio cues and opt-in browser `Notification` alerts.
+- Shareable stateless preset URLs (`#mode?...`) and optional phase skip / `+1 min` nudges.

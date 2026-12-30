@@ -39,7 +39,7 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - `cdk/README.md`: infrastructure runbook and deployed-resource/debugging reference.
 - `docs/carbon_mental_map.md`: historical audit snapshot; revalidate findings before acting on them.
 - `docs/KNOWLEDGE_BANK.md`: durable architecture, audit, and feature-roadmap reference.
-- `docs/DEVELOPMENT.md`: forward-looking development principles, backlog policy, roadmap gates, and proposed release-only CI/CD delivery model.
+- `docs/DEVELOPMENT.md`: forward-looking development principles, roadmap, approved backlog (including the decided **Time Remaining to Timestamp** feature, not yet implemented), and live release-only CI/CD delivery model.
 - `docs/ORCHESTRATION.md` and `docs/templates/worker-brief.md`: parallel worktree orchestration protocol, file-ownership leases, and worker handoff template.
 
 ## Timing and behavior invariants
@@ -93,11 +93,11 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - Git permission and production deployment permission are independent. Never infer permission for `cdk deploy`, `cdk destroy`, cache invalidation, DNS changes, or other AWS mutations from `GO!`.
 - For an explicitly approved AWS update, follow `cdk/README.md`: create a fresh production build, inspect synth/diff, deploy, and verify the site. Never deploy merely to publish a commit.
 - `.github/workflows/ci.yml` runs verification on pushes and PRs without AWS credentials. `.github/workflows/release.yml` runs only on published GitHub releases and requires manual approval in the `production` GitHub Environment plus the deployed OIDC role; ordinary pushes never deploy to AWS.
-- The `v1.0.0` tag and GitHub release already exist. Do not rewrite them or silently change versions; use a subsequent semantic-version release when explicitly requested.
+- Published tags and GitHub releases (`v1.0.0`, `v1.1.0`, `v1.1.1`) already exist. Do not rewrite them or silently change versions; use a subsequent semantic-version release when explicitly requested.
 
 ## Change workflow
 
 1. Read `AGENTS.md`, the relevant knowledge-bank sections, and the relevant domain, hook, UI, infrastructure, and test files before editing.
 2. Make the smallest coherent change and add or update regression tests for behavior changes, including boundary and error cases.
-3. Run `npm run format` and `npm run verify` (which checks Prettier, root TypeScript, CDK TypeScript, Vitest, and the Vite build). If dependencies cannot be installed or a check cannot run, report that limitation rather than claiming success.
+3. Run `npm run format` and `npm run verify` (which checks Prettier, root TypeScript, CDK TypeScript, Vitest, CDK assertion tests, and the Vite build). If dependencies cannot be installed or a check cannot run, report that limitation rather than claiming success.
 4. Review the final diff and ensure unrelated files were not changed. Leave the changes uncommitted unless `GO!` or another explicit Git instruction was given.

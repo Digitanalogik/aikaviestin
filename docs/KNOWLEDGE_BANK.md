@@ -7,7 +7,7 @@
 - **Product:** Aika Viestin (`aika-viestin`), a local-first timer workspace with Stopwatch, Countdown, Pomodoro, and Intervals modes, deployed live to [https://aika.viest.in/](https://aika.viest.in/).
 - **Repository:** `git@github.com:Digitanalogik/aikaviestin.git` (Git SHA-256 object format), branch `main`.
 - **Live site:** [https://aika.viest.in/](https://aika.viest.in/).
-- **Releases & versioning:** `v1.0.0` was tagged at `9a5c9ff`; `v1.1.0` shipped via GitHub OIDC; `package.json` (`aika-viestin@1.1.1`), `cdk/package.json` (`aika-infra@1.1.1`), and the sidebar badge (`v1.1.1`) are aligned for `v1.1.1`.
+- **Releases & versioning:** `v1.0.0` (`9a5c9ff`), `v1.1.0` (first live GitHub OIDC release), and **`v1.1.1`** (SVG favicon, offline PWA, full site metadata) are live on `https://aika.viest.in/`. `package.json` (`aika-viestin@1.1.1`), `cdk/package.json` (`aika-infra@1.1.1`), and the sidebar badge (`v1.1.1`) are aligned.
 - **Runtime:** Node.js `>=22.12.0`, npm, React 19, strict TypeScript, Vite 6, Vitest 5/jsdom, Testing Library, lucide-react, and modular tokenized CSS.
 - **Infrastructure & delivery:** AWS CDK 2.280 (`AikaStack` in `eu-north-1`) provisions a private retained S3 bucket, CloudFront with OAC, Route 53 aliases for `aika.viest.in` (using the `us-east-1` `*.viest.in` ACM cert), and the least-privilege GitHub OIDC deploy role (`aika-viestin-github-deploy`). `.github/workflows/ci.yml` verifies pushes/PRs, and `.github/workflows/release.yml` deploys published releases after manual `production` Environment approval.
 - **Product boundaries:** no backend, accounts, tracking, or remote timer data. Active sessions and laps are ephemeral; settings, sound preference, and custom presets stay in browser `localStorage` under the compatibility key `timer-lab:v1`.
@@ -18,10 +18,11 @@
 Browser UI (src/App.tsx -> src/components/*)
   -> src/hooks/useTimer.ts -> src/domain/timer.ts (pure calculations)
   -> src/domain/storage.ts -> localStorage (timer-lab:v1)
-  -> src/adapters/* (Web Audio, CSV export, fullscreen) & keyboard listeners
+  -> src/adapters/* (Web Audio, CSV export, fullscreen, PWA SW registration) & keyboard listeners
 
-Vite production build -> dist/ -> CDK BucketDeployment -> private S3
-                                      -> CloudFront + OAC -> Route 53 -> aika.viest.in
+Vite production build (+ build-time dist/sw.js) -> dist/
+  -> GitHub Actions Release OIDC (aika-viestin-github-deploy) -> private S3 (split Cache-Control)
+  -> CloudFront + OAC -> Route 53 -> https://aika.viest.in/
 ```
 
 The 40 ms loop in `useTimer.ts` is a refresh/settlement schedule, **not** the clock source. Elapsed time always comes from monotonic `performance.now()` values passed into pure domain functions.
@@ -67,11 +68,11 @@ The 40 ms loop in `useTimer.ts` is a refresh/settlement schedule, **not** the cl
 - The CDK stack creates a private, encrypted S3 bucket with `RETAIN`, a CloudFront distribution with OAC and HTTPS redirect, optional Route 53 A/AAAA aliases, and deployment outputs.
 - `cdk/bin/aika.ts` expects a production `dist/` build and a certificate context value. The detailed resource IDs and commands live in `cdk/README.md`; do not copy credentials or account-specific identifiers into new documentation.
 - Git authorization and AWS authorization are different. A Git commit/push never implies permission to run `cdk deploy`, `cdk destroy`, cache invalidation, DNS changes, or other AWS mutations.
-- Future versioning should use Semantic Versioning (`MAJOR.MINOR.PATCH`) and `vX.Y.Z` tags. The existing `v1.0.0` tag/release and root package metadata drift are recorded above.
+- Future versioning uses Semantic Versioning (`MAJOR.MINOR.PATCH`) and new `vX.Y.Z` GitHub Releases without rewriting published tags (`v1.0.0`, `v1.1.0`, `v1.1.1`).
 
-## 6. Audit findings and repair backlog
+## 6. Audit findings and repair status
 
-The supplied audit is a triage list, not a set of completed changes. F-01 was reproduced locally; the remaining items should be revalidated before implementation.
+All P0, P1, and P3 findings (`F-01`–`F-08`, `F-10`) from the `v1.0.0` audit have been resolved with automated regression coverage and shipped in `v1.1.0`–`v1.1.1`; only optional CloudFront hardening items in `F-09` remain open.
 
 ### P0 — release/verification blocker (resolved)
 
@@ -111,15 +112,16 @@ The supplied audit is a triage list, not a set of completed changes. F-01 was re
 
 - `AikaStack` is deployed in AWS with `aika-viestin-github-deploy` and the GitHub `production` Environment is configured for `v*` tag releases (per [cdk/README.md](../cdk/README.md)). Note that this repository uses Git SHA-256 object formatting, so workflows use `actions/checkout@v7`.
 
-## 8. Execution roadmap
+## 8. Forward roadmap (post-`v1.1.1`)
 
-1. **Baseline repair:** resolve F-01 first, then triage F-02 through F-07; calibrate docs and formatting. Do not claim a green suite until `npm test` passes.
-2. **Agent and CI architecture:** add the proposed verification gate, CI, test coverage, component/adapter boundaries, and design tokens.
-3. **Human UX and infrastructure polish:** consider dynamic titles, wake lock, favicon/PWA, richer audio/notifications, shareable preset links, lap insights, cache/CSP hardening, and stale-build protection.
+1. **Completed (`v1.1.0`–`v1.1.1`):** Baseline repair (`F-01`–`F-08`, `F-10`), modular UI/CSS/adapters, parallel worktree orchestration, `npm run verify` (`40` Vitest + `2` CDK tests), CI, live OIDC release pipeline, SVG favicon, offline-first PWA, and full HTML/OG/JSON-LD metadata.
+2. **Approved next feature (`v1.2.0` target — not yet implemented):** **Time Remaining to Timestamp** (counting down to a target date/time such as New Year `2027-01-01` or Christmas `2027-12-25`; see [DEVELOPMENT.md](DEVELOPMENT.md#7-active-backlog--approved-next-work-post-v111)).
+3. **Remaining platform hardening (`F-09`):** CloudFront self-only Content-Security-Policy (CSP) header and custom error responses.
 
-## 9. Candidate human features — require a product decision
+## 9. Approved upcoming feature vs. candidate ideas
 
-The audit also suggests dynamic browser titles, screen wake lock during active sessions, an installable offline PWA and favicon, richer audio cues and optional notifications, shareable stateless preset URLs, preset summaries, best/slowest lap badges, and optional phase skip or `+1 min` controls. These are ideas, not approved requirements. Specify behavior, accessibility, persistence, and tests before implementing them.
+- **Approved (decided 2026-12-30, not yet implemented):** It has been decided to add one new feature in **Aika Viestin** — a **Time Remaining to Timestamp** timer mode (e.g., time left until the year changes or until Christmas 2027). Preserve pure domain testability via explicit `nowEpochMs`, multi-day formatting, non-negative clamping, and `timer-lab:v1` backward compatibility when implementing it.
+- **Candidate ideas (require separate product decision):** dynamic browser tab `<title>`, Screen Wake Lock during active sessions, human-readable preset summaries, best/slowest lap badges, richer audio cues / optional browser notifications, shareable stateless preset URLs, and optional phase skip or `+1 min` controls. Specify behavior, accessibility, persistence, and tests before implementing any candidate idea.
 
 ## 10. House rules for adding features
 

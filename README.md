@@ -18,10 +18,11 @@ npm run dev
 Open the local URL shown by Vite, normally `http://localhost:5173`.
 
 ```bash
-npm run verify       # format check, app + CDK typechecks, tests, and build
+npm run verify       # format check, app + CDK typechecks, tests, CDK tests, and build
 npm run check        # strict application TypeScript
 npm run check:cdk    # CDK TypeScript
 npm test             # Vitest domain, adapter, and UI tests
+npm run test:cdk     # CDK infrastructure assertion tests
 npm run build        # typecheck + production dist/
 npm run preview      # preview the production build
 npm run format       # format with pinned Prettier
@@ -43,7 +44,7 @@ For CDK typechecking, run `cd cdk && npm run typecheck` after installing the CDK
 
 ## Architecture
 
-`src/domain/timer.ts` contains pure timer calculations, phase scheduling, and session transitions. `src/hooks/useTimer.ts` samples real time, `src/domain/storage.ts` validates local preferences under the compatibility key `timer-lab:v1`, `src/adapters/` isolates browser side effects (`audio`, `csv`, `fullscreen`), `src/components/` holds modular UI panels, and `src/App.tsx` coordinates them with tokenized styles in `src/styles/`.
+`src/domain/timer.ts` contains pure timer calculations, phase scheduling, and session transitions. `src/hooks/useTimer.ts` samples real time, `src/domain/storage.ts` validates local preferences under the compatibility key `timer-lab:v1`, `src/adapters/` isolates browser side effects (`audio`, `csv`, `fullscreen`, `pwa`), `src/pwa/serviceWorkerSource.ts` generates `dist/sw.js`, `src/components/` holds modular UI panels, and `src/App.tsx` coordinates them with tokenized styles in `src/styles/`.
 
 The UI's 40 ms interval is a **refresh schedule, not the source of time**. The domain engine derives the current phase from elapsed monotonic milliseconds, including when several phases elapse between refreshes. Keep new timing logic in the domain and browser side effects in the React/browser layers.
 
@@ -51,13 +52,13 @@ The [knowledge bank](docs/KNOWLEDGE_BANK.md) records phase rules, persistence co
 
 ## Known status and maintenance
 
-All P0–P1 audit items (`F-01` through `F-08`) are resolved with automated regression coverage, and `npm run verify` checks Prettier formatting, application and CDK TypeScript, Vitest (`34` tests), CDK assertions (`2` tests), and the Vite production build. See the [knowledge bank](docs/KNOWLEDGE_BANK.md#6-audit-findings-and-repair-backlog) for remaining hardening proposals (`F-09`) and the [orchestration guide](docs/ORCHESTRATION.md) for parallel worktree collaboration.
+All P0–P1 and P3 audit items (`F-01`–`F-08`, `F-10`) are resolved and live in `v1.1.1`, with `npm run verify` checking Prettier formatting, application and CDK TypeScript, Vitest (`40` tests), CDK assertions (`2` tests), and the Vite production build. It has been decided to add one new feature to **Aika Viestin** — a **Time Remaining to Timestamp** countdown mode (e.g., time until New Year 2027 or Christmas 2027, not yet implemented); see [DEVELOPMENT.md](docs/DEVELOPMENT.md#7-active-backlog--approved-next-work-post-v111) and the [knowledge bank](docs/KNOWLEDGE_BANK.md).
 
 ## Deployment and releases
 
 The production `dist/` build is deployed live to **https://aika.viest.in/** via the CDK stack in `cdk/` (private S3 bucket + CloudFront OAC + Route 53 + existing `*.viest.in` ACM certificate) and automated release-only GitHub Actions OIDC synchronization (`.github/workflows/release.yml`, gated by required approval in the `production` GitHub Environment). See [cdk/README.md](cdk/README.md) for infrastructure setup, outputs, and troubleshooting.
 
-AWS deployment/destruction, Git tags, and GitHub releases require separate explicit approval; a push or the `GO!` authorization does not imply them. Future releases should use semantic versions and new `vX.Y.Z` tags without rewriting `v1.0.0`.
+AWS deployment/destruction, Git tags, and GitHub releases require separate explicit approval; a push or the `GO!` authorization does not imply them. Future releases should use semantic versions and new `vX.Y.Z` tags without rewriting published releases (`v1.0.0`, `v1.1.0`, `v1.1.1`).
 
 ## License
 
