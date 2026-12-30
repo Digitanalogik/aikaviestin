@@ -69,9 +69,14 @@ deployments, manual cache invalidations, or direct bucket access.
 `.github/workflows/release.yml` when `githubRepo` is set in `cdk.json`:
 
 - **Trust policy:** allows `sts:AssumeRoleWithWebIdentity` **only** from
-  `token.actions.githubusercontent.com` with `aud = sts.amazonaws.com` and
-  `sub = repo:Digitanalogik/aikaviestin:environment:production`. Ordinary branch
-  pushes and pull requests cannot assume this role.
+  `token.actions.githubusercontent.com` with `aud = sts.amazonaws.com` and the
+  exact immutable subject claim
+  `sub = repo:Digitanalogik@45005414/aikaviestin@1517287422:environment:production`
+  (`githubOidcSub` in `cdk.json`, matching GitHub's `use_immutable_subject: true`
+  setting inspectable via
+  `gh api repos/Digitanalogik/aikaviestin/actions/oidc/customization/sub`).
+  Ordinary branch pushes, pull requests, and renamed/re-registered repo slugs
+  cannot assume this role.
 - **Permissions:** strictly limited to `s3:ListBucket` on this bucket,
   `s3:GetObject` / `s3:PutObject` / `s3:DeleteObject` on objects in this bucket,
   and `cloudfront:CreateInvalidation` / `cloudfront:GetInvalidation` on this

@@ -32,6 +32,8 @@ describe("AikaStack security and GitHub OIDC configuration", () => {
         sitePath,
         githubRepo: "Digitanalogik/aikaviestin",
         githubEnvironment: "production",
+        githubOidcSub:
+          "repo:Digitanalogik@45005414/aikaviestin@1517287422:environment:production",
         createGitHubOidcProvider: false,
       });
 
@@ -98,7 +100,7 @@ describe("AikaStack security and GitHub OIDC configuration", () => {
                   "token.actions.githubusercontent.com:aud":
                     "sts.amazonaws.com",
                   "token.actions.githubusercontent.com:sub":
-                    "repo:Digitanalogik/aikaviestin:environment:production",
+                    "repo:Digitanalogik@45005414/aikaviestin@1517287422:environment:production",
                 },
               },
             },

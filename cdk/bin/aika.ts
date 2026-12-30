@@ -54,6 +54,7 @@ new AikaStack(app, "AikaStack", {
   githubRepo: app.node.tryGetContext("githubRepo"),
   githubEnvironment:
     app.node.tryGetContext("githubEnvironment") ?? "production",
+  githubOidcSub: app.node.tryGetContext("githubOidcSub"),
   createGitHubOidcProvider,
 });
 

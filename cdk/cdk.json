@@ -8,6 +8,7 @@
     "certificateArn": "arn:aws:acm:us-east-1:234423661142:certificate/bc39d9a2-7076-4b10-a265-fc4e97147773",
     "zone": "viest.in",
     "githubRepo": "Digitanalogik/aikaviestin",
-    "githubEnvironment": "production"
+    "githubEnvironment": "production",
+    "githubOidcSub": "repo:Digitanalogik@45005414/aikaviestin@1517287422:environment:production"
   }
 }

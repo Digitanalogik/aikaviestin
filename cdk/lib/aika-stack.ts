@@ -26,6 +26,12 @@ export interface AikaStackProps extends cdk.StackProps {
   /** GitHub Environment required by the OIDC subject claim (default: "production"). */
   readonly githubEnvironment?: string;
   /**
+   * Optional exact GitHub OIDC `sub` claim (recommended when GitHub's immutable
+   * subject claims are enabled, e.g. `repo:owner@id/repo@id:environment:production`).
+   * Overrides `repo:${githubRepo}:environment:${githubEnvironment}` when set.
+   */
+  readonly githubOidcSub?: string;
+  /**
    * Set true only if the AWS account does not yet have an IAM OIDC provider for
    * https://token.actions.githubusercontent.com. Defaults to false (imports the
    * existing account-level provider ARN).
@@ -44,6 +50,7 @@ export class AikaStack extends cdk.Stack {
       zoneName,
       githubRepo,
       githubEnvironment = "production",
+      githubOidcSub,
       createGitHubOidcProvider = false,
     } = props;
 
@@ -117,7 +124,13 @@ export class AikaStack extends cdk.Stack {
       });
     }
 
-    if (githubRepo) {
+    const resolvedOidcSub =
+      githubOidcSub ??
+      (githubRepo
+        ? `repo:${githubRepo}:environment:${githubEnvironment}`
+        : undefined);
+
+    if (resolvedOidcSub) {
       const oidcProviderArn = createGitHubOidcProvider
         ? new iam.OpenIdConnectProvider(this, "GitHubOidcProvider", {
             url: "https://token.actions.githubusercontent.com",
@@ -127,12 +140,12 @@ export class AikaStack extends cdk.Stack {
 
       const githubDeployRole = new iam.Role(this, "GitHubDeployRole", {
         roleName: "aika-viestin-github-deploy",
-        description: `Least-privilege GitHub Actions OIDC deploy role for ${githubRepo} (${githubEnvironment} environment)`,
+        description: `Least-privilege GitHub Actions OIDC deploy role (${resolvedOidcSub})`,
         maxSessionDuration: cdk.Duration.hours(1),
         assumedBy: new iam.WebIdentityPrincipal(oidcProviderArn, {
           StringEquals: {
             "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-            "token.actions.githubusercontent.com:sub": `repo:${githubRepo}:environment:${githubEnvironment}`,
+            "token.actions.githubusercontent.com:sub": resolvedOidcSub,
           },
         }),
       });
