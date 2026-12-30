@@ -1,0 +1,100 @@
+:root {
+  --font-sans:
+    Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+
+  /* Surfaces */
+  --bg-canvas: #07111e;
+  --bg-canvas-glow: #1530476c;
+  --bg-sidebar: #0d1826;
+  --bg-topbar: #0b1724b5;
+  --bg-card: #101f2e;
+  --bg-surface-alt: #122333;
+  --bg-surface-inset: #142333;
+  --bg-control: #172a3d;
+  --bg-control-alt: #192b3c;
+  --bg-control-hover: #21384b;
+  --bg-hover-subtle: #152638;
+  --bg-pill: #1c3040;
+  --bg-accent-soft: #213d31;
+  --bg-accent-selected: #1b352c;
+  --bg-amber-soft: #3f322c;
+
+  /* Borders */
+  --border-subtle: #1c2d40;
+  --border-card: #24384a;
+  --border-divider: #273949;
+  --border-control: #355066;
+  --border-control-muted: #304558;
+  --border-accent: #315543;
+  --border-accent-strong: #5f9347;
+  --border-amber: #655045;
+
+  /* Text */
+  --text-primary: #e6eff7;
+  --text-bright: #f5fafb;
+  --text-secondary: #98abbc;
+  --text-muted: #768da0;
+  --text-subtle: #60768a;
+  --text-faint: #516c7f;
+
+  /* Accents & Status */
+  --accent-primary: #b9ee7f;
+  --accent-primary-bright: #c5ff81;
+  --accent-primary-hover: #d0ffa4;
+  --accent-primary-ink: #162717;
+  --accent-focus: #639a5c;
+  --accent-amber: #e8b77e;
+  --accent-amber-track: #b68858;
+  --accent-paused: #f5b661;
+  --accent-info: #76cce6;
+  --accent-prepare: #649db2;
+  --accent-danger-muted: #8b6570;
+  --accent-danger-hover: #ff9b9b;
+
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  font-size: 14px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    color 0.18s,
+    transform 0.18s;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent-primary-bright);
+  outline-offset: 3px;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.985);
+}

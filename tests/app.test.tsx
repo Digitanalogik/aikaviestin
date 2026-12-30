@@ -11,7 +11,9 @@ describe("Aika Viestin user interactions", () => {
   it("can switch modes and shows their configuration", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Countdown" }));
-    expect(screen.getByLabelText("Minutes")).toBeTruthy();
+    const minutesInput = screen.getByLabelText("Minutes");
+    expect(minutesInput).toBeTruthy();
+    expect(minutesInput.getAttribute("aria-describedby")).toBeTruthy();
     expect(screen.getByLabelText("Seconds")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Pomodoro" }));
     expect(screen.getByLabelText("Focus rounds")).toBeTruthy();

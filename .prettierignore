@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.worktrees/
+*.tsbuildinfo
+package-lock.json
+cdk/node_modules/
+cdk/cdk.out/
+cdk/package-lock.json
+docs/carbon_mental_map.md

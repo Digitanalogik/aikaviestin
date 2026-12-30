@@ -9,7 +9,12 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "tsc -b"
+    "check": "tsc -b",
+    "check:cdk": "npm --prefix cdk run typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "verify": "npm run format:check && npm run check && npm run check:cdk && npm test && npm run build",
+    "wt": "node scripts/worktree.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -17,15 +22,16 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.4.0",
+    "jsdom": "^27.0.0",
+    "prettier": "3.10.3",
     "typescript": "^5.9.0",
     "vite": "^6.4.0",
-    "vitest": "^5.0.0",
-    "@testing-library/react": "^16.0.0",
-    "jsdom": "^27.0.0"
+    "vitest": "^5.0.0"
   },
   "engines": {
     "node": ">=22.12.0"

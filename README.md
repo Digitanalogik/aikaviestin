@@ -4,7 +4,7 @@ A local-first, responsive timer app with four modes: **Stopwatch**, **Countdown*
 
 **Live site:** [https://aika.viest.in/](https://aika.viest.in/)
 
-**Documentation:** [Knowledge bank](docs/KNOWLEDGE_BANK.md) · [Development & delivery principles](docs/DEVELOPMENT.md) · [Agent and maintainer house rules](AGENTS.md) · [CDK runbook](cdk/README.md)
+**Documentation:** [Knowledge bank](docs/KNOWLEDGE_BANK.md) · [Development & delivery principles](docs/DEVELOPMENT.md) · [Parallel worktree orchestration](docs/ORCHESTRATION.md) · [Agent and maintainer house rules](AGENTS.md) · [CDK runbook](cdk/README.md)
 
 ## Quick start
 
@@ -18,10 +18,14 @@ npm run dev
 Open the local URL shown by Vite, normally `http://localhost:5173`.
 
 ```bash
-npm run check    # strict application TypeScript
-npm test         # Vitest domain and UI tests
-npm run build    # typecheck + production dist/
-npm run preview  # preview the production build
+npm run verify       # format check, app + CDK typechecks, tests, and build
+npm run check        # strict application TypeScript
+npm run check:cdk    # CDK TypeScript
+npm test             # Vitest domain, adapter, and UI tests
+npm run build        # typecheck + production dist/
+npm run preview      # preview the production build
+npm run format       # format with pinned Prettier
+npm run wt -- --help # parallel worktree manager
 ```
 
 For CDK typechecking, run `cd cdk && npm run typecheck` after installing the CDK dependencies with `cd cdk && npm ci`.
@@ -39,7 +43,7 @@ For CDK typechecking, run `cd cdk && npm run typecheck` after installing the CDK
 
 ## Architecture
 
-`src/domain/timer.ts` contains pure timer calculations, phase scheduling, and session transitions. `src/hooks/useTimer.ts` samples real time, while `src/App.tsx` renders the UI and handles browser integration. `src/domain/storage.ts` validates local preferences under the compatibility key `timer-lab:v1`.
+`src/domain/timer.ts` contains pure timer calculations, phase scheduling, and session transitions. `src/hooks/useTimer.ts` samples real time, `src/domain/storage.ts` validates local preferences under the compatibility key `timer-lab:v1`, `src/adapters/` isolates browser side effects (`audio`, `csv`, `fullscreen`), `src/components/` holds modular UI panels, and `src/App.tsx` coordinates them with tokenized styles in `src/styles/`.
 
 The UI's 40 ms interval is a **refresh schedule, not the source of time**. The domain engine derives the current phase from elapsed monotonic milliseconds, including when several phases elapse between refreshes. Keep new timing logic in the domain and browser side effects in the React/browser layers.
 
@@ -47,7 +51,7 @@ The [knowledge bank](docs/KNOWLEDGE_BANK.md) records phase rules, persistence co
 
 ## Known status and maintenance
 
-The latest audit reproduced two UI test failures around numeric-setting accessible labels (F-01). Typechecks pass, but the tree should not be described as fully green until `npm test` passes. See the [knowledge bank](docs/KNOWLEDGE_BANK.md#6-audit-findings-and-repair-backlog) for the prioritized findings and proposed roadmap.
+F-01 (numeric-setting accessible labels) is fixed and `npm run verify` passes locally across formatting, application and CDK typechecks, tests, and production build. See the [knowledge bank](docs/KNOWLEDGE_BANK.md#6-audit-findings-and-repair-backlog) for remaining P1–P3 findings and the [orchestration guide](docs/ORCHESTRATION.md) for parallel worktree collaboration.
 
 ## Deployment and releases
 

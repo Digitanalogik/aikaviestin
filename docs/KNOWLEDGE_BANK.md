@@ -16,10 +16,10 @@
 ## 2. End-to-end mental map
 
 ```text
-Browser UI (src/App.tsx)
+Browser UI (src/App.tsx -> src/components/*)
   -> src/hooks/useTimer.ts -> src/domain/timer.ts (pure calculations)
   -> src/domain/storage.ts -> localStorage (timer-lab:v1)
-  -> Web Audio, fullscreen, keyboard, Blob/CSV, and other browser APIs
+  -> src/adapters/* (Web Audio, CSV export, fullscreen) & keyboard listeners
 
 Vite production build -> dist/ -> CDK BucketDeployment -> private S3
                                       -> CloudFront + OAC -> Route 53 -> aika.viest.in
@@ -34,14 +34,20 @@ The 40 ms loop in `useTimer.ts` is a refresh/settlement schedule, **not** the cl
 | `src/domain/timer.ts`                          | Pure types, settings, phase plans, session transitions, elapsed time, laps, and formatting. No React or DOM imports.                           |
 | `src/domain/storage.ts`                        | localStorage adapter, settings normalization, built-in presets, and custom-preset limits.                                                      |
 | `src/hooks/useTimer.ts`                        | React bridge: memoized phases, monotonic sampling, completion settlement, and session reset on plan changes.                                   |
-| `src/App.tsx`                                  | UI shell and browser integration: preferences, presets, audio, shortcuts, fullscreen, CSV export, and layout. Keep calculations in the domain. |
-| `src/styles/app.css`                           | Global visual system and responsive breakpoints at 1150, 850, 680, and 390 px; includes reduced-motion handling.                               |
+| `src/App.tsx`                                  | Thin top-level UI coordinator: preferences, keyboard shortcuts, sound trigger, and panel wiring. Keep calculations in the domain.              |
+| `src/modes.ts`                                 | Mode display metadata and phase-kind labels.                                                                                                   |
+| `src/adapters/*`                               | Isolated browser adapters (`audio.ts`, `csv.ts`, `fullscreen.ts`).                                                                             |
+| `src/components/*`                             | Modular UI panels (`NumberSetting`, `Sidebar`, `Topbar`, `TimerDial`, `SettingsPanel`, `PresetsPanel`, `SessionTimeline`).                     |
+| `src/styles/*`                                 | Modular CSS entrypoint (`app.css`) importing `tokens.css`, `layout.css`, `timer.css`, `panels.css`, and `responsive.css` (1150/850/680/390px). |
 | `src/main.tsx`, `index.html`, `vite.config.ts` | React mount, HTML entry, React plugin, and Vitest jsdom configuration.                                                                         |
-| `tests/`                                       | Deterministic domain tests and Testing Library interaction tests.                                                                              |
+| `tests/`                                       | Deterministic domain, adapter, and Testing Library interaction tests.                                                                          |
+| `scripts/worktree.mjs`                         | Parallel worktree lifecycle, exclusive write-scope lease auditing, and coordinator integration CLI (`npm run wt`).                             |
+| `workflows/parallel_worktrees.py`              | Reusable Antigravity `run_workflow` fan-out script for parallel worktree orchestration.                                                        |
 | `cdk/bin/aika.ts`                              | CDK entrypoint, context validation, stack environment, domain, certificate, and `dist/` path.                                                  |
 | `cdk/lib/aika-stack.ts`                        | S3 retention/privacy, CloudFront/OAC, bucket deployment, Route 53 aliases, and outputs.                                                        |
 | `cdk/README.md`                                | Infrastructure runbook, deployment commands, outputs, verification, and troubleshooting.                                                       |
 | `docs/KNOWLEDGE_BANK.md`                       | This consolidated architecture, audit, and roadmap reference.                                                                                  |
+| `docs/ORCHESTRATION.md`                        | Parallel worktree orchestration protocol, ownership leases, and coordinator integration guide.                                                 |
 | `AGENTS.md`                                    | Concise operational contract for AI agents and human maintainers.                                                                              |
 
 ## 4. Domain and persistence invariants
@@ -66,9 +72,9 @@ The 40 ms loop in `useTimer.ts` is a refresh/settlement schedule, **not** the cl
 
 The supplied audit is a triage list, not a set of completed changes. F-01 was reproduced locally; the remaining items should be revalidated before implementation.
 
-### P0 — release/verification blocker
+### P0 — release/verification blocker (resolved)
 
-- **F-01 — numeric setting labels:** the wrapping `<label>` also contains the unit text, so exact queries such as `getByLabelText("Minutes")` fail and screen readers can hear concatenated names. Two of three `app.test.tsx` tests currently fail. Prefer explicit label/unit IDs with `aria-labelledby` and `aria-describedby` (or an equivalent accessible-name fix), preserving click-to-focus behavior.
+- **F-01 — numeric setting labels (resolved):** [src/components/NumberSetting.tsx](../src/components/NumberSetting.tsx) now uses explicit `useId()` `<label htmlFor>` + `aria-describedby` unit association. All UI and unit tests pass (`npm test` green).
 
 ### P1 — functional, state, and UX findings
 
@@ -90,15 +96,18 @@ The supplied audit is a triage list, not a set of completed changes. F-01 was re
 
 - **F-10:** the original agent guide predates the CDK app; the original README contained obsolete benchmark/offline notes; root package/version/sidebar/tag metadata diverges; CSS uses many hardcoded colors; Prettier is unpinned and an ESLint directive exists without ESLint. The documentation updates in this change address the guide/README drift, but code and metadata alignment remain separate tasks.
 
-## 7. Proposed agent and CI improvements
+## 7. Agent tooling and remaining CI improvements
 
-These are recommendations from the audit, **not commands or architecture that currently exist**:
+**Implemented:**
 
-- Add a pinned Prettier dependency and `.prettierignore`; add `format`, `format:check`, `check:cdk`, and a deterministic `verify` script.
-- Add CI that installs root and CDK dependencies and runs formatting, both typechecks, tests, and the production build.
-- Consider thin browser adapters (`audio`, `csv`) and smaller UI components to reduce the size of `App.tsx` and make independent changes safer.
-- Introduce semantic CSS custom properties instead of adding more unrelated hex literals.
-- Expand storage/hook/app tests and add CDK assertions for privacy, retention, OAC, HTTPS, and security headers.
+- Pinned Prettier (`devDependencies`) with `.prettierignore`, plus root scripts `format`, `format:check`, `check:cdk`, `verify`, and `wt`.
+- Extracted thin browser adapters (`src/adapters/*`), modular UI components (`src/components/*`), and tokenized modular stylesheets (`src/styles/tokens.css`, `layout.css`, `timer.css`, `panels.css`, `responsive.css`).
+- Added parallel worktree lifecycle/lease orchestration (`scripts/worktree.mjs`, `docs/ORCHESTRATION.md`, `docs/templates/worker-brief.md`, `workflows/parallel_worktrees.py`).
+
+**Still proposed (not yet implemented):**
+
+- GitHub Actions verification CI workflow (`.github/workflows/ci.yml`) running `npm run verify` on pushes and PRs without AWS mutations.
+- Expanded `storage` / `useTimer` / `app` interaction tests and CDK assertion tests (`aws-cdk-lib/assertions`).
 
 ## 8. Execution roadmap
 
@@ -126,15 +135,16 @@ The audit also suggests dynamic browser titles, screen wake lock during active s
 From the repository root:
 
 ```bash
+npm run verify                # canonical gate: format:check + check + check:cdk + test + build
+npm run format                # format with pinned Prettier
 npm run check                 # strict application TypeScript
-npm test                      # Vitest domain and UI tests
+npm run check:cdk             # CDK TypeScript
+npm test                      # Vitest domain, adapter, and UI tests
 npm run build                 # typecheck + Vite production build
 npm run preview               # optional local production preview
-npx --yes prettier --check . # formatting; Prettier is not yet pinned
-
-cd cdk && npm run typecheck   # CDK TypeScript
+npm run wt -- --help          # parallel worktree lifecycle & lease CLI
 ```
 
-The audit snapshot found typechecks and the production build passing, but `npm test` passing only 12 of 14 tests because of F-01; Prettier also flagged `README.md` and `cdk/bin/aika.ts`. Re-run all checks after changes and report failures honestly. There is no current `npm run verify` script or CI workflow.
+Re-run `npm run verify` after changes and report any failures honestly. No GitHub Actions CI workflow is active yet.
 
 For a real AWS update, follow `cdk/README.md` and require separate explicit approval: build fresh `dist/`, review `cdk synth`/`cdk diff`, deploy, and verify the public site. A tag, GitHub release, force-push, history rewrite, or AWS deployment/destruction is never implied by `GO!`.

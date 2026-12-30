@@ -4,26 +4,31 @@
 
 Aika Viestin is a local-first, responsive single-page app with four modes: Stopwatch, Countdown, Pomodoro, and Intervals. The live site is `https://aika.viest.in/`. It uses React, TypeScript, Vite, plain CSS, and browser APIs; there is no backend, account system, tracking, or remote data source. Active timers and laps are deliberately not restored after a reload, while settings, sound preference, and custom presets are persisted locally.
 
-Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical audit, [docs/KNOWLEDGE_BANK.md](docs/KNOWLEDGE_BANK.md) for the curated architecture reference, and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for future development, backlog, and delivery policy. Read [cdk/README.md](cdk/README.md) before infrastructure work.
+Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical audit, [docs/KNOWLEDGE_BANK.md](docs/KNOWLEDGE_BANK.md) for the curated architecture reference, [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for future development, backlog, and delivery policy, and [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md) for parallel worktree orchestration. Read [cdk/README.md](cdk/README.md) before infrastructure work.
 
 ## Stack and commands
 
 - Use Node.js 22.12 or newer and npm. The package is ESM (`"type": "module"`).
 - React 19, Vite 6, strict TypeScript, Vitest with jsdom, Testing Library, lucide-react, and global CSS are already in use. Do not introduce another framework, state manager, router, or backend without a clear requirement.
-- Run application commands from the repository root. Install dependencies with `npm install` when needed: `npm run dev`, `npm run check`, `npm test`, `npm run build`, and `npm run preview`.
-- CDK commands run from `cdk/` after `npm ci` there. `npm run typecheck` is safe to run locally; `cdk synth`, `cdk diff`, `cdk deploy`, and `cdk destroy` are separate AWS operations requiring explicit approval.
-- Format with Prettier, which is not currently a declared dependency: `npx --yes prettier --write .`. Verify with `npx --yes prettier --check .`. Prettier pinning and a single `verify` script are proposed work, not existing scripts.
-- Do not edit `package-lock.json` manually or commit generated files such as `node_modules`, `dist`, or `cdk/cdk.out`.
+- Run application commands from the repository root. Install dependencies with `npm install` when needed: `npm run dev`, `npm run check`, `npm run check:cdk`, `npm test`, `npm run build`, `npm run preview`, `npm run format`, `npm run format:check`, `npm run verify`, and `npm run wt -- <command>`.
+- CDK commands run from `cdk/` after `npm ci` there. `npm run typecheck` (or `npm run check:cdk` from the root) is safe to run locally; `cdk synth`, `cdk diff`, `cdk deploy`, and `cdk destroy` are separate AWS operations requiring explicit approval.
+- Prettier is pinned in root `devDependencies` with `.prettierignore`. Use `npm run format` to format and `npm run verify` as the canonical local verification gate (formatting, root TypeScript, CDK TypeScript, Vitest, and Vite build).
+- Do not edit `package-lock.json` manually or commit generated files such as `node_modules`, `dist`, `.worktrees`, or `cdk/cdk.out`.
 
 ## Architecture and file map
 
 - `src/domain/timer.ts`: pure timer domain model. Keep React and DOM dependencies out of this file. It owns timer types, settings, phase construction, elapsed-time calculations, state transitions, laps, and time formatting.
 - `src/hooks/useTimer.ts`: React integration for the domain. It samples `performance.now()`, settles completed sessions, and resets the session when the mode or phase plan changes.
 - `src/domain/storage.ts`: localStorage persistence, settings normalization, built-in presets, and custom-preset validation.
-- `src/App.tsx`: UI and browser integration, including preferences, presets, keyboard shortcuts, audio, fullscreen, CSV export, and responsive layout. Keep timer calculations in the domain rather than adding them here.
-- `src/styles/app.css`: global styling and responsive breakpoints at 1150, 850, 680, and 390 px. Preserve keyboard focus styles, mobile navigation, and reduced-motion support.
+- `src/App.tsx`: thin UI state coordinator wiring `useTimer`, preferences, keyboard shortcuts, sound effects, and panel components. Keep timer calculations in the domain rather than adding them here.
+- `src/modes.ts`: mode metadata and phase-kind display labels.
+- `src/adapters/`: browser-side adapters (`audio.ts`, `csv.ts`, `fullscreen.ts`). Keep DOM/Web API side effects isolated here.
+- `src/components/`: modular UI panels (`NumberSetting.tsx`, `Sidebar.tsx`, `Topbar.tsx`, `TimerDial.tsx`, `SettingsPanel.tsx`, `PresetsPanel.tsx`, `SessionTimeline.tsx`) designed for parallel, low-conflict edits.
+- `src/styles/`: modular CSS entrypoint (`app.css`) importing design tokens (`tokens.css`), layout (`layout.css`), dial/actions (`timer.css`), side/bottom panels (`panels.css`), and responsive/reduced-motion rules (`responsive.css`) with breakpoints at 1150, 850, 680, and 390 px. Preserve keyboard focus styles, mobile navigation, and reduced-motion support.
 - `src/main.tsx`, `index.html`, `vite.config.ts`: React mount, HTML entry, React plugin, and Vitest jsdom configuration. Tests are included from `tests/**/*.test.ts` and `tests/**/*.test.tsx`.
-- `tests/`: deterministic Vitest domain tests and Testing Library interaction tests. Add tests beside the behavior being changed.
+- `tests/`: deterministic Vitest domain, adapter, and Testing Library interaction tests. Add focused per-feature test files beside the behavior being changed.
+- `scripts/worktree.mjs`: coordinator-integrated parallel worktree CLI (`npm run wt -- create|bootstrap|list|audit|verify|integrate|clean`) with exclusive write-scope leases stored under `<git-common-dir>/wt-leases/`.
+- `workflows/parallel_worktrees.py` and `workflows/README.md`: reusable Antigravity `run_workflow` fan-out script for parallel worktree workers.
 - `cdk/bin/aika.ts`: CDK entrypoint, context validation, stack environment, domain/certificate wiring, and the `dist/` asset path.
 - `cdk/lib/aika-stack.ts`: private retained S3, CloudFront/OAC, bucket deployment, Route 53 aliases, and outputs.
 - `cdk/cdk.json` and `cdk/cdk.context.json`: CDK context and deployment configuration. The context cache is intentionally tracked; review it before changes.
@@ -31,6 +36,7 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - `docs/carbon_mental_map.md`: historical audit snapshot; revalidate findings before acting on them.
 - `docs/KNOWLEDGE_BANK.md`: durable architecture, audit, and feature-roadmap reference.
 - `docs/DEVELOPMENT.md`: forward-looking development principles, backlog policy, roadmap gates, and proposed release-only CI/CD delivery model.
+- `docs/ORCHESTRATION.md` and `docs/templates/worker-brief.md`: parallel worktree orchestration protocol, file-ownership leases, and worker handoff template.
 
 ## Timing and behavior invariants
 
@@ -64,6 +70,12 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - Make the smallest coherent change, follow existing functional-component/hook and strict-TypeScript conventions, and preserve accessible labels, keyboard behavior, responsive layouts, focus styles, and reduced-motion support.
 - Update relevant documentation when architecture, commands, storage, deployment, or operational boundaries change. Do not present unverified audit claims as completed fixes.
 
+## Parallel worktree orchestration
+
+- Follow [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md) when running multiple agents concurrently. Local worktrees live under gitignored `.worktrees/<slug>` on `wt/<slug>` branches, managed via `npm run wt -- <command>`.
+- **Coordinator (`main`):** partitions work into disjoint `--scope` leases, creates/bootstraps worktrees, runs `npm run wt -- integrate <slug>` serially (audit -> rebase -> `npm run verify` -> local merge -> cleanup), batches shared doc/wiring edits, and handles `GO!` pushes.
+- **Worktree Worker (`wt/<slug>`):** operates strictly inside `.worktrees/<slug>`, edits only its leased `--scope`, leaves shared docs/manifests untouched (reporting `doc_notes` in its handoff), commits to `wt/<slug>`, and **never** runs `git push`, merges to `main`, or invokes AWS/CDK commands—even if `GO!` appears in context.
+
 ## GitHub and `GO!` authorization
 
 - GitHub is configured as `origin`: `git@github.com:Digitanalogik/aikaviestin.git` (SSH). The repository is currently on `main`.
@@ -83,5 +95,5 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 
 1. Read `AGENTS.md`, the relevant knowledge-bank sections, and the relevant domain, hook, UI, infrastructure, and test files before editing.
 2. Make the smallest coherent change and add or update regression tests for behavior changes, including boundary and error cases.
-3. Run Prettier, `npm run check`, `npm test`, `npm run build`, and `cd cdk && npm run typecheck` when feasible. If dependencies cannot be installed or a check cannot run, report that limitation rather than claiming success.
+3. Run `npm run format` and `npm run verify` (which checks Prettier, root TypeScript, CDK TypeScript, Vitest, and the Vite build). If dependencies cannot be installed or a check cannot run, report that limitation rather than claiming success.
 4. Review the final diff and ensure unrelated files were not changed. Leave the changes uncommitted unless `GO!` or another explicit Git instruction was given.

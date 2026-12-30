@@ -1,0 +1,161 @@
+@media (max-width: 1150px) {
+  .sidebar {
+    width: 214px;
+    flex-basis: 214px;
+  }
+  .content {
+    padding: 36px 24px 20px;
+  }
+  .topbar {
+    padding: 0 24px;
+  }
+  .workspace-grid,
+  .below-grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(258px, 1fr);
+  }
+  .timer-card {
+    min-height: 560px;
+  }
+  .stat {
+    padding: 19px 10px;
+  }
+  .stat-label {
+    font-size: 9px;
+  }
+  .stat strong {
+    font-size: 17px;
+  }
+  .action-secondary {
+    min-width: 77px;
+  }
+}
+
+@media (max-width: 850px) {
+  .sidebar {
+    position: fixed;
+    z-index: 30;
+    transform: translateX(-100%);
+    transition: transform 0.2s;
+    width: 252px;
+  }
+  .sidebar.sidebar-open {
+    transform: translateX(0);
+  }
+  .nav-backdrop {
+    display: block;
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    background: #0008;
+    border: 0;
+    color: #fff;
+    text-align: right;
+    padding: 24px;
+    cursor: default;
+  }
+  .mobile-menu {
+    display: grid;
+  }
+  .heading-stamp {
+    display: none;
+  }
+  .topbar {
+    height: 65px;
+  }
+  .content {
+    padding: 31px 18px 15px;
+  }
+}
+
+@media (max-width: 680px) {
+  .workspace-grid,
+  .below-grid {
+    grid-template-columns: 1fr;
+  }
+  .page-heading {
+    margin-bottom: 24px;
+  }
+  .page-heading h1 {
+    font-size: 30px;
+  }
+  .timer-card {
+    min-height: 530px;
+  }
+  .dial-container {
+    width: min(320px, 85%);
+  }
+  .clock-display {
+    font-size: 52px;
+  }
+  .clock-display.with-fractions {
+    font-size: 42px;
+  }
+  .timer-actions {
+    padding-bottom: 25px;
+    gap: 8px;
+  }
+  .action-primary {
+    min-width: 145px;
+  }
+  .action-secondary {
+    min-width: 85px;
+  }
+  .control-stack {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .stat {
+    padding: 18px 12px;
+  }
+  .stat-label {
+    font-size: 9px;
+  }
+  .stat strong {
+    font-size: 16px;
+  }
+  .settings-card {
+    min-height: 0;
+  }
+  .topbar-actions {
+    gap: 10px;
+  }
+  .session-badge {
+    font-size: 8px;
+    padding: 7px;
+  }
+  .app-footer {
+    font-size: 8px;
+    gap: 15px;
+  }
+}
+
+@media (max-width: 390px) {
+  .clock-display.with-fractions {
+    font-size: 34px;
+  }
+  .timer-actions button {
+    font-size: 11px;
+  }
+  .action-primary {
+    min-width: 125px;
+  }
+  .action-secondary {
+    min-width: 72px;
+  }
+  .stat strong {
+    font-size: 14px;
+  }
+  .stat-label {
+    font-size: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

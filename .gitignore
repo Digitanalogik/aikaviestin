@@ -1,6 +1,7 @@
 node_modules/
 dist/
 *.tsbuildinfo
+.worktrees/
 
 # CDK app (cdk/context.json lookup cache is committed on purpose)
 cdk/node_modules/
