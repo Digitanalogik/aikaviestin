@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { ChevronRight, Keyboard, Timer } from "lucide-react";
 import type { TimerMode } from "../domain/timer";
 import { MODES, type ModeDetails } from "../modes";
@@ -5,12 +6,19 @@ import { MODES, type ModeDetails } from "../modes";
 export interface SidebarProps {
   mode: TimerMode;
   mobileNav: boolean;
+  sidebarRef?: RefObject<HTMLElement | null>;
   onSelectMode: (mode: TimerMode) => void;
 }
 
-export function Sidebar({ mode, mobileNav, onSelectMode }: SidebarProps) {
+export function Sidebar({
+  mode,
+  mobileNav,
+  sidebarRef,
+  onSelectMode,
+}: SidebarProps) {
   return (
     <aside
+      ref={sidebarRef}
       id="sidebar-nav"
       className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}
     >
@@ -54,20 +62,50 @@ export function Sidebar({ mode, mobileNav, onSelectMode }: SidebarProps) {
         <span className="hint-icon">
           <Keyboard size={18} />
         </span>
-        <strong>Keyboard shortcuts</strong>
-        <p>
-          <kbd>Space</kbd> Start / pause
-        </p>
-        <p>
-          <kbd>R</kbd> Reset timer
-        </p>
-        <p>
-          <kbd>L</kbd> Record lap
-        </p>
+        <strong>
+          {mode === "clock"
+            ? "Clock controls"
+            : mode === "timestamp"
+              ? "Live countdown"
+              : "Keyboard shortcuts"}
+        </strong>
+        {mode === "clock" ? (
+          <>
+            <p>
+              <kbd>Tab</kbd> Display options
+            </p>
+            <p>
+              <kbd>Esc</kbd> Exit screensaver
+            </p>
+          </>
+        ) : mode === "timestamp" ? (
+          <>
+            <p>
+              <kbd>Tab</kbd> Target &amp; presets
+            </p>
+            <p>
+              <kbd>Esc</kbd> Close menu
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              <kbd>Space</kbd> Start / pause
+            </p>
+            <p>
+              <kbd>R</kbd> Reset timer
+            </p>
+            {mode === "stopwatch" && (
+              <p>
+                <kbd>L</kbd> Record lap
+              </p>
+            )}
+          </>
+        )}
       </div>
       <div className="sidebar-footer">
         <span className="online-dot" /> A small tool for big moments{" "}
-        <span className="version">v1.2.0</span>
+        <span className="version">v1.3.0</span>
       </div>
     </aside>
   );

@@ -1,8 +1,8 @@
 {
   "name": "aika-viestin",
   "private": true,
-  "version": "1.2.0",
-  "description": "Aika Viestin — local-first, offline-capable timer workspace with Stopwatch, Countdown, Pomodoro, Intervals, and Timestamp modes.",
+  "version": "1.3.0",
+  "description": "Aika Viestin — local-first, offline-capable clock and timer workspace with Time screensaver, Stopwatch, Countdown, Pomodoro, Intervals, and Timestamp modes.",
   "author": "Tatu Soininen",
   "license": "MIT",
   "homepage": "https://aika.viest.in",

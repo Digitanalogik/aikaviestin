@@ -6,6 +6,9 @@ import {
   loadPreferences,
   normalizeSettings,
   savePreferences,
+  STORE_KEY,
+  subscribePreferences,
+  updateStoredPreferences,
   type Preset,
 } from "../src/domain/storage";
 import { DEFAULT_SETTINGS } from "../src/domain/timer";
@@ -27,6 +30,135 @@ describe("persisted settings normalization", () => {
     expect(config.intervals.workSeconds).toBe(15);
     expect(config.pomodoro.rounds).toBe(4);
     expect(config.timestamp).toEqual(DEFAULT_SETTINGS.timestamp);
+    expect(config.clock).toEqual(DEFAULT_SETTINGS.clock);
+  });
+
+  it("normalizes clock preferences and excludes unreachable clock custom presets", () => {
+    const repaired = normalizeSettings({
+      clock: { use24Hour: "yes", showSeconds: false, showDate: 123 },
+    });
+    expect(repaired.clock).toEqual({
+      use24Hour: true,
+      showSeconds: false,
+      showDate: true,
+    });
+
+    localStorage.setItem(
+      STORE_KEY,
+      JSON.stringify({
+        settings: DEFAULT_SETTINGS,
+        soundEnabled: true,
+        customPresets: [
+          {
+            id: "unreachable-clock",
+            name: "Clock preset",
+            mode: "clock",
+            settings: structuredClone(DEFAULT_SETTINGS),
+          },
+        ],
+      }),
+    );
+    expect(loadPreferences().customPresets).toHaveLength(0);
+  });
+
+  it("merges cross-tab mutations onto latest stored preferences and syncs via storage events", () => {
+    const tabASnapshot = loadPreferences();
+
+    // Tab B saves a Timestamp target and custom preset
+    const tabBState = {
+      settings: {
+        ...structuredClone(DEFAULT_SETTINGS),
+        timestamp: {
+          targetIso: "2031-12-06T00:00",
+          label: "Independence Day",
+        },
+      },
+      soundEnabled: false,
+      customPresets: [
+        {
+          id: "tab-b-preset",
+          name: "SecondTab",
+          mode: "timestamp" as const,
+          settings: structuredClone(DEFAULT_SETTINGS),
+        },
+      ],
+    };
+    savePreferences(tabBState);
+
+    // Tab A toggles Date from its stale snapshot without clobbering Tab B's data
+    const merged = updateStoredPreferences(tabASnapshot, (latest) => ({
+      ...latest,
+      settings: {
+        ...latest.settings,
+        clock: { ...latest.settings.clock, showDate: false },
+      },
+    })).preferences;
+    expect(merged.settings.clock.showDate).toBe(false);
+    expect(merged.settings.timestamp.label).toBe("Independence Day");
+    expect(merged.customPresets.map((p) => p.name)).toEqual(["SecondTab"]);
+    expect(merged.soundEnabled).toBe(false);
+
+    const listener = vi.fn();
+    const unsubscribe = subscribePreferences(listener);
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: "unrelated-key",
+        newValue: "{}",
+      }),
+    );
+    expect(listener).not.toHaveBeenCalled();
+
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: STORE_KEY,
+        newValue: JSON.stringify(merged),
+      }),
+    );
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls[0][0].settings.clock.showDate).toBe(false);
+    unsubscribe();
+  });
+
+  it("keeps unsaved in-memory edits when storage writes fail instead of reverting to stale storage", () => {
+    const initialRaw = JSON.stringify({
+      settings: DEFAULT_SETTINGS,
+      soundEnabled: true,
+      customPresets: [],
+    });
+    localStorage.setItem(STORE_KEY, initialRaw);
+    const start = loadPreferences();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("Quota exceeded");
+    });
+
+    const first = updateStoredPreferences(
+      start,
+      (latest) => ({
+        ...latest,
+        settings: {
+          ...latest.settings,
+          countdown: { ...latest.settings.countdown, minutes: 12 },
+        },
+      }),
+      initialRaw,
+    );
+    expect(first.raw).toBe(initialRaw);
+
+    const second = updateStoredPreferences(
+      first.preferences,
+      (latest) => ({
+        ...latest,
+        settings: {
+          ...latest.settings,
+          countdown: { ...latest.settings.countdown, seconds: 30 },
+        },
+      }),
+      first.raw,
+    );
+    expect(second.preferences.settings.countdown).toEqual({
+      minutes: 12,
+      seconds: 30,
+    });
   });
 
   it("repairs invalid timestamp targets and applies timestamp presets without clobbering other modes", () => {

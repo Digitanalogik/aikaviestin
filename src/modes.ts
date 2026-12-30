@@ -1,6 +1,7 @@
 import {
   BrainCircuit,
   CalendarClock,
+  Clock,
   Hourglass,
   Repeat2,
   Timer,
@@ -16,6 +17,13 @@ export interface ModeDetails {
 }
 
 export const MODES: Record<TimerMode, ModeDetails> = {
+  clock: {
+    label: "Time",
+    title: "Present moment.",
+    subtitle: "A calm, clear wall clock for your screen.",
+    description: "Display the current local time in a serene screensaver view.",
+    icon: Clock,
+  },
   stopwatch: {
     label: "Stopwatch",
     title: "Every second counts.",

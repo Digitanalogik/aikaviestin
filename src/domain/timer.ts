@@ -1,6 +1,6 @@
 /** Pure timer domain: milliseconds internally, no React/DOM dependencies. */
 export type TimerMode =
-  "stopwatch" | "countdown" | "pomodoro" | "intervals" | "timestamp";
+  "clock" | "stopwatch" | "countdown" | "pomodoro" | "intervals" | "timestamp";
 export type TimerStatus = "idle" | "running" | "paused" | "completed";
 export type PhaseKind =
   | "countdown"
@@ -13,6 +13,11 @@ export type PhaseKind =
   | "timestamp";
 
 export interface TimerSettings {
+  clock: {
+    use24Hour: boolean;
+    showSeconds: boolean;
+    showDate: boolean;
+  };
   countdown: { minutes: number; seconds: number };
   pomodoro: {
     focusMinutes: number;
@@ -69,6 +74,11 @@ export interface TimerView {
 }
 
 export const DEFAULT_SETTINGS: TimerSettings = {
+  clock: {
+    use24Hour: true,
+    showSeconds: true,
+    showDate: true,
+  },
   countdown: { minutes: 5, seconds: 0 },
   pomodoro: {
     focusMinutes: 25,
@@ -99,7 +109,8 @@ const clamp = (n: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, n));
 
 export function buildPhases(mode: TimerMode, settings: TimerSettings): Phase[] {
-  if (mode === "stopwatch" || mode === "timestamp") return [];
+  if (mode === "clock" || mode === "stopwatch" || mode === "timestamp")
+    return [];
   if (mode === "countdown") {
     const { minutes, seconds } = settings.countdown;
     return [
@@ -535,5 +546,157 @@ export function viewTimestamp(
     remainingMs,
     progress,
     breakdown,
+  };
+}
+
+export interface ClockView {
+  hours24: number;
+  minutes: number;
+  seconds: number;
+  milliseconds: number;
+  period: "AM" | "PM" | null;
+  formattedTime: string;
+  formattedDate: string;
+  isoDate: string;
+  isoDateTime: string;
+  weekNumber: number;
+  dayOfYear: number;
+  daysInYear: number;
+  utcOffset: string;
+  secondProgress: number;
+  dayProgress: number;
+}
+
+/** Pure human-friendly formatter for IANA timezone identifiers. */
+export function formatTimeZoneLabel(
+  timeZone: string,
+  style: "compact" | "full" = "full",
+): string {
+  const cleaned = timeZone.trim();
+  if (!cleaned) return "Local time";
+  const segments = cleaned
+    .split("/")
+    .map((part) => part.replace(/_/g, " ").trim())
+    .filter(Boolean);
+  if (segments.length === 0) return "Local time";
+  if (style === "compact" || segments.length === 1) {
+    return segments[segments.length - 1];
+  }
+  return `${segments[0]} / ${segments[segments.length - 1]}`;
+}
+
+/** Pure ISO-8601 week number (1..53) computed from a local Date's calendar Y/M/D. */
+export function getIsoWeekNumber(date: Date): number {
+  const utc = new Date(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
+  );
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  return Math.ceil(
+    ((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7,
+  );
+}
+
+/** Pure day-of-year (1..366) and total days in that local calendar year. */
+export function getDayOfYear(date: Date): { day: number; totalDays: number } {
+  const year = date.getFullYear();
+  const startUtc = Date.UTC(year, 0, 1);
+  const currentUtc = Date.UTC(year, date.getMonth(), date.getDate());
+  const nextYearUtc = Date.UTC(year + 1, 0, 1);
+  return {
+    day: Math.floor((currentUtc - startUtc) / 86_400_000) + 1,
+    totalDays: Math.round((nextYearUtc - startUtc) / 86_400_000),
+  };
+}
+
+const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+/** Pure wall-clock view derived from explicit `nowEpochMs` (never calls `Date.now()`). */
+export function viewClock(
+  nowEpochMs: number,
+  config: TimerSettings["clock"],
+): ClockView {
+  const date = new Date(nowEpochMs);
+  const pad = (v: number): string => String(v).padStart(2, "0");
+
+  const hours24 = date.getHours();
+  const minutes = date.getMinutes();
+  const seconds = date.getSeconds();
+  const milliseconds = date.getMilliseconds();
+
+  const period: "AM" | "PM" | null = config.use24Hour
+    ? null
+    : hours24 >= 12
+      ? "PM"
+      : "AM";
+  const displayHour = config.use24Hour ? hours24 : hours24 % 12 || 12;
+  const formattedTime = config.showSeconds
+    ? `${pad(displayHour)}:${pad(minutes)}:${pad(seconds)}`
+    : `${pad(displayHour)}:${pad(minutes)}`;
+
+  const year = date.getFullYear();
+  const monthIdx = date.getMonth();
+  const dayOfMonth = date.getDate();
+  const formattedDate = `${WEEKDAYS[date.getDay()]}, ${dayOfMonth} ${MONTHS[monthIdx]} ${year}`;
+  const isoDate = `${year}-${pad(monthIdx + 1)}-${pad(dayOfMonth)}`;
+  const isoTime = config.showSeconds
+    ? `${pad(hours24)}:${pad(minutes)}:${pad(seconds)}`
+    : `${pad(hours24)}:${pad(minutes)}`;
+  const isoDateTime = `${isoDate}T${isoTime}`;
+
+  const offsetMinutes = -date.getTimezoneOffset();
+  const offsetSign = offsetMinutes >= 0 ? "+" : "-";
+  const absOffset = Math.abs(offsetMinutes);
+  const utcOffset = `UTC${offsetSign}${pad(Math.floor(absOffset / 60))}:${pad(absOffset % 60)}`;
+
+  const weekNumber = getIsoWeekNumber(date);
+  const { day: dayOfYear, totalDays: daysInYear } = getDayOfYear(date);
+
+  const secondProgress = (seconds * 1000 + milliseconds) / 60_000;
+  const dayStartMs = new Date(year, monthIdx, dayOfMonth).getTime();
+  const dayEndMs = new Date(year, monthIdx, dayOfMonth + 1).getTime();
+  const dayDurationMs = Math.max(1, dayEndMs - dayStartMs);
+  const dayProgress = clamp((nowEpochMs - dayStartMs) / dayDurationMs, 0, 1);
+
+  return {
+    hours24,
+    minutes,
+    seconds,
+    milliseconds,
+    period,
+    formattedTime,
+    formattedDate,
+    isoDate,
+    isoDateTime,
+    weekNumber,
+    dayOfYear,
+    daysInYear,
+    utcOffset,
+    secondProgress,
+    dayProgress,
   };
 }

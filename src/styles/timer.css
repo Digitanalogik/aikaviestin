@@ -210,3 +210,289 @@
   letter-spacing: -0.4px;
   font-variant-numeric: tabular-nums;
 }
+
+.screensaver-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.screensaver-main {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.clock-stage {
+  min-height: 588px;
+  display: flex;
+  flex-direction: column;
+}
+
+.clock-stage-fullscreen {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+  justify-content: center;
+  justify-content: safe center;
+  padding: 20px 24px;
+}
+
+.clock-tz-meta {
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clock-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 12px 20px 28px;
+  min-width: 0;
+  width: 100%;
+}
+
+.clock-stage-fullscreen .clock-hero {
+  padding: 0;
+  gap: 16px;
+}
+
+.clock-dial-container {
+  width: min(410px, 100%, max(210px, calc(100dvh - 240px)));
+  aspect-ratio: 1;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  container-type: inline-size;
+}
+
+.clock-stage-fullscreen .clock-dial-container:not(.clock-dial-unframed) {
+  width: min(520px, 88vw, 100%, calc(100dvh - 110px));
+}
+
+.clock-dial-container.clock-dial-unframed {
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: auto;
+  padding: 12px 0;
+  container-type: normal;
+}
+
+.clock-dial-content {
+  position: relative;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+  width: 78%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+.clock-dial-unframed .clock-dial-content {
+  width: 100%;
+  gap: 10px;
+}
+
+.clock-dial-content .dial-kicker {
+  font-size: clamp(9px, 2.7cqi, 11px);
+  max-width: 100%;
+}
+
+.clock-dial-unframed .dial-kicker {
+  font-size: 11px;
+}
+
+.clock-hero-time {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 0.14em;
+  row-gap: 0.1em;
+  font-size: clamp(20px, 12.2cqi, 64px);
+  font-weight: 720;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  max-width: 100%;
+  color: var(--text-bright);
+}
+
+.clock-hero-time.compact-digits {
+  font-size: clamp(26px, 16.5cqi, 86px);
+  letter-spacing: -0.05em;
+}
+
+.clock-dial-unframed .clock-hero-time {
+  font-size: clamp(22px, 8.2vw, 54px);
+}
+
+.clock-dial-unframed .clock-hero-time.compact-digits {
+  font-size: clamp(26px, 10vw, 64px);
+}
+
+.clock-digits {
+  white-space: nowrap;
+}
+
+.clock-period {
+  font-size: 0.34em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--accent-primary);
+  white-space: nowrap;
+}
+
+.clock-hero-date {
+  color: var(--text-secondary);
+  font-size: clamp(10px, 3.1cqi, 14px);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+.clock-dial-unframed .clock-hero-date {
+  font-size: 13px;
+}
+
+.clock-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.clock-toggle-btn,
+.clock-screensaver-btn {
+  min-height: 40px;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.clock-toggle-btn {
+  background: var(--bg-control-alt);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-control-muted);
+}
+
+.clock-toggle-btn:hover:not(:disabled) {
+  background: var(--bg-control-hover);
+  color: var(--text-bright);
+}
+
+.clock-toggle-btn.active {
+  background: var(--bg-accent-selected);
+  color: var(--accent-primary-bright);
+  border-color: var(--border-accent);
+}
+
+.clock-screensaver-btn {
+  background: var(--accent-primary);
+  color: var(--accent-primary-ink);
+  border: 1px solid var(--accent-primary-bright);
+}
+
+.clock-screensaver-btn:hover:not(:disabled) {
+  background: var(--accent-primary-hover);
+}
+
+.clock-controls-ambient .clock-toggle-btn {
+  background: #0d1b2a;
+  border-color: #24394c;
+  color: var(--text-secondary);
+}
+
+.clock-controls-ambient .clock-toggle-btn:hover:not(:disabled),
+.clock-controls-ambient .clock-toggle-btn:focus-visible {
+  background: var(--bg-control-hover);
+  border-color: var(--border-control);
+  color: var(--text-bright);
+}
+
+.clock-controls-ambient .clock-toggle-btn.active {
+  background: #122620;
+  border-color: #2f5745;
+  color: var(--accent-primary);
+}
+
+.clock-controls-ambient .clock-screensaver-btn {
+  background: #163026;
+  border-color: #3f7354;
+  color: var(--accent-primary-bright);
+}
+
+.clock-controls-ambient .clock-screensaver-btn:hover:not(:disabled),
+.clock-controls-ambient .clock-screensaver-btn:focus-visible {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary-bright);
+  color: var(--accent-primary-ink);
+}
+
+.app-notice {
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-amber);
+  background: var(--bg-amber-soft);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.app-notice-region:empty {
+  margin: 0;
+}
+
+.clock-status-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+  max-width: 100%;
+}
+
+.clock-stats-bar {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1px;
+  background: var(--border-divider);
+  border-radius: 0 0 18px 18px;
+  overflow: hidden;
+}
+
+.clock-stats-bar .stat {
+  background: var(--bg-surface-alt);
+  border-left: 0;
+}
+
+.clock-stats-bar .stat-label {
+  white-space: normal;
+  flex-wrap: wrap;
+}
+
+.clock-stats-bar .stat strong {
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,6 @@
 # Aika Viestin — Development, Backlog & Delivery Principles
 
-> Living roadmap, backlog, and delivery policy for **Aika Viestin** (`https://aika.viest.in/`), current as of release **`v1.2.0`**. Historical audit context lives in `docs/carbon_mental_map.md` (snapshot from `v1.0.0` at `9a5c9ff`). This document governs engineering policy and backlog prioritization; it does not authorize a commit, push, release, or AWS mutation.
+> Living roadmap, backlog, and delivery policy for **Aika Viestin** (`https://aika.viest.in/`), current as of release **`v1.3.0`**. Historical audit context lives in `docs/carbon_mental_map.md` (snapshot from `v1.0.0` at `9a5c9ff`). This document governs engineering policy and backlog prioritization; it does not authorize a commit, push, release, or AWS mutation.
 
 ## 1. Engineering principles
 
@@ -24,13 +24,13 @@
 
 ## 3. Roadmap & milestone status
 
-| Phase                                          | Status (as of `v1.2.0`) | Scope & delivered milestones                                                                                                                                                                                                                                                                                 | Exit gate                                                                                                                                  |
-| :--------------------------------------------- | :---------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
-| **0 — Stabilize the baseline**                 | **Complete (`v1.1.0`)** | Resolved F-01, pinned Prettier, added `npm run verify`, and activated `.github/workflows/ci.yml` (`actions/checkout@v7` for Git SHA-256, zero AWS access).                                                                                                                                                   | App & CDK typechecks, tests, formatting, and production build pass locally and in CI on the same SHA.                                      |
-| **1 — Correctness and UX**                     | **Complete (`v1.1.0`)** | Resolved F-02 through F-08 with regression tests (number input editing, preset lock + mode-scoped apply, synchronous derived reset, shortcuts + `00:00` Space guard, unlocked audio, running-only loop, dial caption, mobile nav A11y).                                                                      | Zero known P0/P1 regressions; boundary and interaction suites pass (`52/52` Vitest tests).                                                 |
-| **2 — Maintainability and platform hardening** | **In progress**         | Delivered: modular UI/adapters/styles, semantic design tokens, parallel worktree CLI/workflow, CDK assertion tests, `dist/index.html` guard, SVG favicon, offline PWA, and split S3 cache headers (`v1.1.1`). Remaining: CloudFront CSP & custom error responses (`F-09`).                                   | Changes remain independently testable with CDK assertions; infrastructure diffs reviewed before deploy.                                    |
-| **3 — Automated release delivery**             | **Complete (`v1.1.0`)** | Live `.github/workflows/release.yml` using least-privilege CDK OIDC role (`aika-viestin-github-deploy` pinned to GitHub immutable subject) gated by `production` Environment approval; verified live on `v1.1.0` & `v1.1.1`.                                                                                 | Release deploys exact verified tag SHA after manual approval and passes `https://aika.viest.in/` smoke test; ordinary pushes never deploy. |
-| **4 — Product capabilities (`v1.2.0+`)**       | **Active (`v1.2.0`)**   | **Shipped in `v1.2.0`:** **Time Remaining to Timestamp** mode (New Year, Christmas, `+1 hour` DST-safe targets, multi-day breakdown, dynamic built-in New Year preset, responsive layout fixes, and 52 Vitest tests). Remaining candidate ideas (wake lock, dynamic tab title, etc.) await product approval. | Each feature ships with explicit domain/UI/persistence specs, deterministic tests, accessibility review, and updated docs.                 |
+| Phase                                          | Status (as of `v1.3.0`) | Scope & delivered milestones                                                                                                                                                                                                                                                                                                 | Exit gate                                                                                                                                  |
+| :--------------------------------------------- | :---------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| **0 — Stabilize the baseline**                 | **Complete (`v1.1.0`)** | Resolved F-01, pinned Prettier, added `npm run verify`, and activated `.github/workflows/ci.yml` (`actions/checkout@v7` for Git SHA-256, zero AWS access).                                                                                                                                                                   | App & CDK typechecks, tests, formatting, and production build pass locally and in CI on the same SHA.                                      |
+| **1 — Correctness and UX**                     | **Complete (`v1.1.0`)** | Resolved F-02 through F-08 with regression tests (number input editing, preset lock + mode-scoped apply, synchronous derived reset, shortcuts + `00:00` Space guard, unlocked audio, running-only loop, dial caption, mobile nav A11y).                                                                                      | Zero known P0/P1 regressions; boundary and interaction suites pass (`74/74` Vitest tests).                                                 |
+| **2 — Maintainability and platform hardening** | **In progress**         | Delivered: modular UI/adapters/styles, semantic design tokens, parallel worktree CLI/workflow, CDK assertion tests, `dist/index.html` guard, SVG favicon, offline PWA, and split S3 cache headers (`v1.1.1`). Remaining: CloudFront CSP & custom error responses (`F-09`).                                                   | Changes remain independently testable with CDK assertions; infrastructure diffs reviewed before deploy.                                    |
+| **3 — Automated release delivery**             | **Complete (`v1.1.0`)** | Live `.github/workflows/release.yml` using least-privilege CDK OIDC role (`aika-viestin-github-deploy` pinned to GitHub immutable subject) gated by `production` Environment approval; verified live on `v1.1.0`–`v1.2.0`.                                                                                                   | Release deploys exact verified tag SHA after manual approval and passes `https://aika.viest.in/` smoke test; ordinary pushes never deploy. |
+| **4 — Product capabilities (`v1.2.0+`)**       | **Active (`v1.3.0`)**   | **Shipped in `v1.2.0`:** **Time Remaining to Timestamp** mode. **Shipped in `v1.3.0`:** **Time** (ambient wall-clock screensaver) mode with pure hysteresis-stable dial layout, cross-tab `storage` sync, DST-safe day progress, async fullscreen handling, and `74` Vitest tests. Remaining candidate ideas await approval. | Each feature ships with explicit domain/UI/persistence specs, deterministic tests, accessibility review, and updated docs.                 |
 
 ## 4. Backlog management
 
@@ -40,7 +40,7 @@
 - Use clear labels (`bug`, `accessibility`, `performance`, `infrastructure`, `deployment`, `docs`, `feature`, `release-blocker`).
 - Priority meanings: **P0** = broken verification or production safety risk; **P1** = correctness, state, or data-loss risk; **P2** = hardening, UX, or approved feature delivery; **P3** = maintenance/documentation debt.
 - Close work only with passing verification evidence (`npm run verify`) and updated docs where architecture or behavior changed.
-- Keep unapproved candidate ideas clearly separated from approved backlog decisions. Never rewrite published semantic-version tags (`v1.0.0`, `v1.1.0`, `v1.1.1`, `v1.2.0`).
+- Keep unapproved candidate ideas clearly separated from approved backlog decisions. Never rewrite published semantic-version tags (`v1.0.0`, `v1.1.0`, `v1.1.1`, `v1.2.0`, `v1.3.0`).
 
 ### Audit triage status (from `v1.0.0` audit)
 
@@ -80,13 +80,17 @@ Before publishing any new production release (`v1.1.2`, `v1.2.0`, etc.):
 
 - [ ] The intended SHA passes `npm run verify` locally and in `CI Verification` (formatting, app + CDK TypeScript, Vitest, CDK assertions, Vite build).
 - [ ] Package versions (`package.json`, `cdk/package.json`, lockfiles), sidebar version badge (`src/components/Sidebar.tsx`), and docs are aligned for the target version.
-- [ ] A new unique semantic-version tag is chosen; published tags (`v1.0.0`, `v1.1.0`, `v1.1.1`, `v1.2.0`) are never rewritten.
+- [ ] A new unique semantic-version tag is chosen; published tags (`v1.0.0`, `v1.1.0`, `v1.1.1`, `v1.2.0`, `v1.3.0`) are never rewritten.
 - [ ] If any `cdk/` infrastructure changed, `cdk diff` was reviewed and deployed separately before releasing.
 - [ ] The `production` GitHub Environment gate is reviewed and approved after `verify-and-build` succeeds.
 - [ ] Live endpoints (`/`, `/favicon.svg`, `/manifest.webmanifest`, `/sw.js`) and smoke checks pass on `https://aika.viest.in/`.
 - [ ] Backlog docs (`docs/DEVELOPMENT.md`, `docs/KNOWLEDGE_BANK.md`) are updated after release.
 
-## 7. Active backlog & post-`v1.2.0` roadmap
+## 7. Active backlog & post-`v1.3.0` roadmap
+
+### Shipped in `v1.3.0` — Time (Wall-Clock Screensaver)
+
+> **Released (2026-12-30, `v1.3.0`):** Added **Time** (`clock`) mode with pure `viewClock` / ISO week / day-of-year / DST-safe `dayProgress` / 24-hour `isoDateTime` math, boundary-aligned `useClock` hook, pure hysteresis-stable `clockLayout.ts` responsive/zoom fit model, cross-tab `timer-lab:v1` merge + `storage` sync, async fullscreen adapter with accessible status feedback, keyboard focus & responsive mobile-drawer `inert` management, WCAG AA ambient controls, and `74` Vitest + `2` CDK tests.
 
 ### Shipped in `v1.2.0` — Time Remaining to Timestamp
 

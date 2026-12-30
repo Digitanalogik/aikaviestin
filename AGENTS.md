@@ -2,7 +2,7 @@
 
 ## Project identity and scope
 
-Aika Viestin is a local-first, responsive single-page app with five modes: Stopwatch, Countdown, Pomodoro, Intervals, and Timestamp (time remaining to a target date/time). The live site is `https://aika.viest.in/`. It uses React, TypeScript, Vite, plain CSS, and browser APIs; there is no backend, account system, tracking, or remote data source. Active duration timers and laps are deliberately not restored after a reload, while settings (including target timestamp), sound preference, and custom presets are persisted locally.
+Aika Viestin is a local-first, responsive single-page app with six modes: Time (ambient wall-clock screensaver), Stopwatch, Countdown, Pomodoro, Intervals, and Timestamp (time remaining to a target date/time). The live site is `https://aika.viest.in/`. It uses React, TypeScript, Vite, plain CSS, and browser APIs; there is no backend, account system, tracking, or remote data source. Active duration timers and laps are deliberately not restored after a reload, while settings (including clock preferences and target timestamp), sound preference, and custom presets are persisted locally.
 
 Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical audit, [docs/KNOWLEDGE_BANK.md](docs/KNOWLEDGE_BANK.md) for the curated architecture reference, [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for future development, backlog, and delivery policy, and [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md) for parallel worktree orchestration. Read [cdk/README.md](cdk/README.md) before infrastructure work.
 
@@ -20,13 +20,14 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - `src/domain/timer.ts`: pure timer domain model. Keep React and DOM dependencies out of this file. It owns timer types, settings, phase construction, elapsed-time calculations, state transitions, laps, and time formatting.
 - `src/hooks/useTimer.ts`: React integration for the four monotonic duration modes. It samples `performance.now()`, settles completed sessions, and resets synchronously when the mode or phase plan changes.
 - `src/hooks/useTimestampTimer.ts`: React integration for Timestamp mode. It samples `Date.now()` while active and running (stopping automatically once reached) and passes explicit `nowEpochMs` into pure `viewTimestamp`.
+- `src/hooks/useClock.ts`: React integration for Time (wall-clock screensaver) mode. It samples `Date.now()` while active and passes explicit `nowEpochMs` into pure `viewClock`.
 - `src/domain/storage.ts`: localStorage persistence, settings normalization, built-in presets, and custom-preset validation.
 - `src/App.tsx`: thin UI state coordinator wiring `useTimer`, preferences, keyboard shortcuts, sound effects, and panel components. Keep timer calculations in the domain rather than adding them here.
 - `src/modes.ts`: mode metadata and phase-kind display labels.
 - `src/adapters/`: browser-side adapters (`audio.ts`, `csv.ts`, `fullscreen.ts`, `pwa.ts`). Keep DOM/Web API side effects isolated here.
 - `src/pwa/serviceWorkerSource.ts`: pure build-time Service Worker precache generator imported by `vite.config.ts` to emit `dist/sw.js` with content-derived cache names.
 - `public/`: static PWA assets (`favicon.svg`, `icon-192.png`, `icon-512.png`, `manifest.webmanifest`) copied verbatim to `dist/`.
-- `src/components/`: modular UI panels (`NumberSetting.tsx`, `Sidebar.tsx`, `Topbar.tsx`, `TimerDial.tsx`, `SettingsPanel.tsx`, `PresetsPanel.tsx`, `SessionTimeline.tsx`) designed for parallel, low-conflict edits.
+- `src/components/`: modular UI panels (`ClockScreensaver.tsx`, `NumberSetting.tsx`, `Sidebar.tsx`, `Topbar.tsx`, `TimerDial.tsx`, `SettingsPanel.tsx`, `PresetsPanel.tsx`, `SessionTimeline.tsx`) designed for parallel, low-conflict edits. `clockLayout.ts` is the pure, hysteresis-stable fit model that decides whether the Time dial is framed; never base that decision on measurements of the rendered dial.
 - `src/styles/`: modular CSS entrypoint (`app.css`) importing design tokens (`tokens.css`), layout (`layout.css`), dial/actions (`timer.css`), side/bottom panels (`panels.css`), and responsive/reduced-motion rules (`responsive.css`) with breakpoints at 1150, 850, 680, and 390 px. Preserve keyboard focus styles, mobile navigation, and reduced-motion support.
 - `src/main.tsx`, `index.html`, `vite.config.ts`: React mount, HTML entry, React plugin, and Vitest jsdom configuration. Tests are included from `tests/**/*.test.ts` and `tests/**/*.test.tsx`.
 - `tests/`: deterministic Vitest domain, adapter, and Testing Library interaction tests. Add focused per-feature test files beside the behavior being changed.
@@ -94,7 +95,7 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - Git permission and production deployment permission are independent. Never infer permission for `cdk deploy`, `cdk destroy`, cache invalidation, DNS changes, or other AWS mutations from `GO!`.
 - For an explicitly approved AWS update, follow `cdk/README.md`: create a fresh production build, inspect synth/diff, deploy, and verify the site. Never deploy merely to publish a commit.
 - `.github/workflows/ci.yml` runs verification on pushes and PRs without AWS credentials. `.github/workflows/release.yml` runs only on published GitHub releases and requires manual approval in the `production` GitHub Environment plus the deployed OIDC role; ordinary pushes never deploy to AWS.
-- Published tags and GitHub releases (`v1.0.0`, `v1.1.0`, `v1.1.1`, `v1.2.0`) must not be rewritten or silently changed; use a subsequent semantic-version release when explicitly requested.
+- Published tags and GitHub releases (`v1.0.0`, `v1.1.0`, `v1.1.1`, `v1.2.0`, `v1.3.0`) must not be rewritten or silently changed; use a subsequent semantic-version release when explicitly requested.
 
 ## Change workflow
 

@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { ChevronRight, Fullscreen, Menu, Volume2, VolumeX } from "lucide-react";
 import type { TimerMode } from "../domain/timer";
 import { MODES } from "../modes";
@@ -6,6 +7,10 @@ export interface TopbarProps {
   mode: TimerMode;
   mobileNav: boolean;
   soundEnabled: boolean;
+  fullscreen: boolean;
+  fullscreenSupported: boolean;
+  menuButtonRef?: RefObject<HTMLButtonElement | null>;
+  fullscreenButtonRef?: RefObject<HTMLButtonElement | null>;
   onToggleMobileNav: () => void;
   onToggleSound: () => void;
   onToggleFullscreen: () => void;
@@ -15,6 +20,10 @@ export function Topbar({
   mode,
   mobileNav,
   soundEnabled,
+  fullscreen,
+  fullscreenSupported,
+  menuButtonRef,
+  fullscreenButtonRef,
   onToggleMobileNav,
   onToggleSound,
   onToggleFullscreen,
@@ -23,6 +32,7 @@ export function Topbar({
     <header className="topbar">
       <div className="topbar-left">
         <button
+          ref={menuButtonRef}
           type="button"
           aria-label="Toggle navigation"
           aria-expanded={mobileNav}
@@ -50,9 +60,14 @@ export function Topbar({
           {soundEnabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
         </button>
         <button
+          ref={fullscreenButtonRef}
           type="button"
           className="icon-button"
-          title="Toggle fullscreen"
+          title={
+            !fullscreen && !fullscreenSupported
+              ? "Fullscreen unavailable"
+              : "Toggle fullscreen"
+          }
           aria-label="Toggle fullscreen"
           onClick={onToggleFullscreen}
         >

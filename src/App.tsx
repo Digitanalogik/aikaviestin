@@ -1,8 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ShieldCheck, X } from "lucide-react";
 import { playPhaseSignal, unlockAudio } from "./adapters/audio";
 import { downloadLapsCsv } from "./adapters/csv";
-import { toggleFullscreen } from "./adapters/fullscreen";
+import {
+  isFullscreen,
+  isFullscreenSupported,
+  subscribeFullscreenChange,
+  toggleFullscreen,
+} from "./adapters/fullscreen";
+import { ClockScreensaver } from "./components/ClockScreensaver";
 import { PresetsPanel } from "./components/PresetsPanel";
 import { SessionTimeline } from "./components/SessionTimeline";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -11,8 +17,10 @@ import { TimerDial } from "./components/TimerDial";
 import { Topbar } from "./components/Topbar";
 import {
   applyPresetSettings,
-  loadPreferences,
-  savePreferences,
+  loadPreferencesSnapshot,
+  subscribePreferences,
+  updateStoredPreferences,
+  type PersistedPreferences,
   type Preset,
 } from "./domain/storage";
 import {
@@ -20,16 +28,61 @@ import {
   type TimerMode,
   type TimerSettings,
 } from "./domain/timer";
+import { useClock } from "./hooks/useClock";
 import { useTimer } from "./hooks/useTimer";
 import { useTimestampTimer } from "./hooks/useTimestampTimer";
 import { MODES } from "./modes";
 
+type DurationMode = "countdown" | "pomodoro" | "intervals";
+
+const isDurationMode = (mode: TimerMode): mode is DurationMode =>
+  mode === "countdown" || mode === "pomodoro" || mode === "intervals";
+
+/** Matches the `@media (max-width: 850px)` off-canvas sidebar breakpoint. */
+const MOBILE_NAV_QUERY = "(max-width: 850px)";
+
+function matchesMobileNavLayout(): boolean {
+  try {
+    return typeof window.matchMedia === "function"
+      ? window.matchMedia(MOBILE_NAV_QUERY).matches
+      : true;
+  } catch {
+    return true;
+  }
+}
+
+interface FrozenSettings {
+  mode: DurationMode;
+  settings: TimerSettings;
+}
+
 export default function App() {
   const [mode, setMode] = useState<TimerMode>("stopwatch");
-  const [preferences, setPreferences] = useState(loadPreferences);
+  const [boot] = useState(loadPreferencesSnapshot);
+  const [preferences, setPreferences] = useState(boot.preferences);
+  const preferencesRef = useRef(preferences);
+  const knownRawRef = useRef(boot.raw);
+  // Settings captured when a duration timer starts; external edits apply after reset.
+  const [frozen, setFrozen] = useState<FrozenSettings | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
+  const [mobileNavLayout, setMobileNavLayout] = useState(
+    matchesMobileNavLayout,
+  );
   const [invalidTimestampDraft, setInvalidTimestampDraft] = useState(false);
-  const { settings, soundEnabled, customPresets } = preferences;
+  const [fullscreen, setFullscreen] = useState(isFullscreen);
+  const [fullscreenMessage, setFullscreenMessage] = useState<string | null>(
+    null,
+  );
+  const fullscreenSupported = isFullscreenSupported();
+  const { soundEnabled, customPresets } = preferences;
+  const storedSettings = preferences.settings;
+  const settings = useMemo<TimerSettings>(
+    () =>
+      frozen && frozen.mode === mode
+        ? { ...storedSettings, [frozen.mode]: frozen.settings[frozen.mode] }
+        : storedSettings,
+    [frozen, mode, storedSettings],
+  );
   const { view, session, phases, startPause, reset, lap } = useTimer(
     mode,
     settings,
@@ -38,8 +91,12 @@ export default function App() {
     mode === "timestamp",
     settings.timestamp.targetIso,
   );
+  const clockView = useClock(mode === "clock", settings.clock);
+  const isAmbientClock = mode === "clock";
+  const isClockScreensaver = isAmbientClock && fullscreen;
   const locked =
     mode !== "timestamp" &&
+    mode !== "clock" &&
     (view.status === "running" || view.status === "paused");
   const invalidCountdown =
     mode === "countdown" &&
@@ -47,6 +104,16 @@ export default function App() {
     settings.countdown.seconds === 0;
   const { title, subtitle } = MODES[mode];
   const phaseMarker = `${mode}:${view.phaseIndex}:${view.status}`;
+
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const topbarFullscreenBtnRef = useRef<HTMLButtonElement | null>(null);
+  const clockFullscreenBtnRef = useRef<HTMLButtonElement | null>(null);
+  const lastFullscreenTriggerRef = useRef<"topbar" | "clock" | null>(null);
+  const wasClockScreensaverRef = useRef(isClockScreensaver);
+  const wasMobileNavRef = useRef(mobileNav);
+  const restoreMobileNavFocusRef = useRef(false);
+
   const lastSignal = useRef({
     mode,
     phaseIndex: view.phaseIndex,
@@ -58,22 +125,126 @@ export default function App() {
     status: timestampView.status,
   });
 
+  useEffect(
+    () =>
+      subscribeFullscreenChange((nextFullscreen) => {
+        setFullscreen(nextFullscreen);
+        setFullscreenMessage(null);
+      }),
+    [],
+  );
+
+  useEffect(
+    () =>
+      subscribePreferences((incoming, raw) => {
+        knownRawRef.current = raw;
+        preferencesRef.current = incoming;
+        setPreferences(incoming);
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    if (frozen && (frozen.mode !== mode || view.status === "idle")) {
+      setFrozen(null);
+    }
+  }, [frozen, mode, view.status]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    let query: MediaQueryList;
+    try {
+      query = window.matchMedia(MOBILE_NAV_QUERY);
+    } catch {
+      return;
+    }
+    const onChange = () => {
+      setMobileNavLayout(query.matches);
+      if (!query.matches) setMobileNav(false);
+    };
+    onChange();
+    query.addEventListener?.("change", onChange);
+    return () => query.removeEventListener?.("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    const prev = wasClockScreensaverRef.current;
+    wasClockScreensaverRef.current = isClockScreensaver;
+    if (!prev && isClockScreensaver) {
+      clockFullscreenBtnRef.current?.focus();
+    } else if (prev && !isClockScreensaver) {
+      const target =
+        lastFullscreenTriggerRef.current === "topbar"
+          ? (topbarFullscreenBtnRef.current ?? clockFullscreenBtnRef.current)
+          : (clockFullscreenBtnRef.current ?? topbarFullscreenBtnRef.current);
+      target?.focus();
+    }
+  }, [isClockScreensaver]);
+
+  useEffect(() => {
+    const prev = wasMobileNavRef.current;
+    wasMobileNavRef.current = mobileNav;
+    if (!prev && mobileNav) {
+      const selectedNav = sidebarRef.current?.querySelector<HTMLButtonElement>(
+        ".mode-nav-item.selected, .mode-nav-item",
+      );
+      selectedNav?.focus();
+    } else if (prev && !mobileNav && restoreMobileNavFocusRef.current) {
+      restoreMobileNavFocusRef.current = false;
+      menuButtonRef.current?.focus();
+    }
+  }, [mobileNav]);
+
+  /** Pure updaters only: storage I/O happens here, outside React state updaters. */
+  const commitPreferences = useCallback(
+    (updater: (latest: PersistedPreferences) => PersistedPreferences) => {
+      const result = updateStoredPreferences(
+        preferencesRef.current,
+        updater,
+        knownRawRef.current,
+      );
+      knownRawRef.current = result.raw;
+      preferencesRef.current = result.preferences;
+      setPreferences(result.preferences);
+    },
+    [],
+  );
+
+  const handleToggleFullscreen = useCallback(
+    async (source: "topbar" | "clock") => {
+      lastFullscreenTriggerRef.current = source;
+      setFullscreenMessage(null);
+      const result = await toggleFullscreen();
+      if (result === "unsupported") {
+        setFullscreenMessage("Fullscreen is unavailable in this browser.");
+      } else if (result === "denied") {
+        setFullscreenMessage("Fullscreen request was blocked by the browser.");
+      }
+    },
+    [],
+  );
+
+  const closeMobileNav = useCallback((restoreFocus: boolean) => {
+    restoreMobileNavFocusRef.current = restoreFocus;
+    setMobileNav(false);
+  }, []);
+
   const handleStartPause = useCallback(() => {
-    if (mode === "timestamp" || invalidCountdown) return;
+    if (mode === "timestamp" || mode === "clock" || invalidCountdown) return;
     if (view.status !== "running" && soundEnabled) {
       unlockAudio();
     }
+    if (view.status === "idle" && isDurationMode(mode)) {
+      setFrozen({ mode, settings: structuredClone(settings) });
+    }
     startPause();
-  }, [invalidCountdown, mode, soundEnabled, startPause, view.status]);
-
-  useEffect(() => {
-    savePreferences(preferences);
-  }, [preferences]);
+  }, [invalidCountdown, mode, settings, soundEnabled, startPause, view.status]);
 
   useEffect(() => {
     const last = lastSignal.current;
     if (
       mode !== "timestamp" &&
+      mode !== "clock" &&
       soundEnabled &&
       last.mode === mode &&
       (view.status === "running" || view.status === "completed") &&
@@ -113,7 +284,7 @@ export default function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && mobileNav) {
-        setMobileNav(false);
+        closeMobileNav(true);
         return;
       }
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey)
@@ -124,7 +295,7 @@ export default function App() {
       ) {
         return;
       }
-      if (mode === "timestamp") return;
+      if (mode === "timestamp" || mode === "clock") return;
       if (event.code === "Space") {
         if (target?.closest("button, a[href], summary")) return;
         event.preventDefault();
@@ -137,21 +308,24 @@ export default function App() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleStartPause, lap, mobileNav, mode, reset]);
-
-  function updateSettings(next: TimerSettings): void {
-    if (locked) return;
-    setPreferences((p) => ({ ...p, settings: next }));
-  }
+  }, [closeMobileNav, handleStartPause, lap, mobileNav, mode, reset]);
 
   function updateModeConfig<M extends Exclude<TimerMode, "stopwatch">>(
     key: M,
     patch: Partial<TimerSettings[M]>,
   ): void {
+    if (locked) return;
     if (key === "timestamp" && soundEnabled) {
       unlockAudio();
     }
-    updateSettings({ ...settings, [key]: { ...settings[key], ...patch } });
+    if (frozen) setFrozen(null);
+    commitPreferences((latest) => ({
+      ...latest,
+      settings: {
+        ...latest.settings,
+        [key]: { ...latest.settings[key], ...patch },
+      },
+    }));
   }
 
   function choosePreset(preset: Preset): void {
@@ -159,76 +333,122 @@ export default function App() {
     if (preset.mode === "timestamp" && soundEnabled) {
       unlockAudio();
     }
-    setPreferences((p) => ({
-      ...p,
-      settings: applyPresetSettings(p.settings, preset),
+    commitPreferences((latest) => ({
+      ...latest,
+      settings: applyPresetSettings(latest.settings, preset),
     }));
     setMode(preset.mode);
-    setMobileNav(false);
+    closeMobileNav(false);
   }
 
   function addPreset(name: string): void {
     if (
       !name ||
+      mode === "clock" ||
       customPresets.length >= 30 ||
       (mode === "timestamp" && (invalidTimestampDraft || !timestampView.valid))
     ) {
       return;
     }
-    const preset: Preset = {
-      id:
-        crypto?.randomUUID?.() ??
-        `preset-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      name: name.slice(0, 40),
-      mode,
-      settings: structuredClone(settings),
-    };
-    setPreferences((p) => ({
-      ...p,
-      customPresets: [...p.customPresets, preset],
-    }));
+    const snapshotSettings = structuredClone(settings);
+    const trimmedName = name.slice(0, 40);
+    const presetMode = mode;
+    // Generate the id once, outside the updater, so the updater stays pure.
+    const presetId =
+      crypto?.randomUUID?.() ??
+      `preset-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    commitPreferences((latest) => {
+      if (
+        latest.customPresets.length >= 30 ||
+        latest.customPresets.some((item) => item.id === presetId)
+      ) {
+        return latest;
+      }
+      const preset: Preset = {
+        id: presetId,
+        name: trimmedName,
+        mode: presetMode,
+        settings: snapshotSettings,
+      };
+      return {
+        ...latest,
+        customPresets: [...latest.customPresets, preset],
+      };
+    });
   }
 
   function deletePreset(id: string): void {
-    setPreferences((old) => ({
-      ...old,
-      customPresets: old.customPresets.filter((item) => item.id !== id),
+    commitPreferences((latest) => ({
+      ...latest,
+      customPresets: latest.customPresets.filter((item) => item.id !== id),
     }));
   }
 
   function handleToggleSound(): void {
-    setPreferences((p) => {
-      const nextSoundEnabled = !p.soundEnabled;
-      if (nextSoundEnabled) unlockAudio();
-      return { ...p, soundEnabled: nextSoundEnabled };
-    });
+    const nextSoundEnabled = !preferencesRef.current.soundEnabled;
+    if (nextSoundEnabled) unlockAudio();
+    commitPreferences((latest) => ({
+      ...latest,
+      soundEnabled: nextSoundEnabled,
+    }));
   }
 
   const phaseTimeTotal = phases.length ? totalDuration(phases) : null;
+
+  if (isClockScreensaver) {
+    return (
+      <div className="app-shell screensaver-shell">
+        <main className="screensaver-main">
+          <ClockScreensaver
+            clockView={clockView}
+            config={settings.clock}
+            fullscreen={true}
+            fullscreenSupported={fullscreenSupported}
+            fullscreenMessage={fullscreenMessage}
+            fullscreenButtonRef={clockFullscreenBtnRef}
+            onUpdateConfig={(patch) => updateModeConfig("clock", patch)}
+            onToggleFullscreen={() => void handleToggleFullscreen("clock")}
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
       <Sidebar
         mode={mode}
         mobileNav={mobileNav}
+        sidebarRef={sidebarRef}
         onSelectMode={(nextMode) => {
           if (nextMode === "timestamp" && soundEnabled) {
             unlockAudio();
           }
           setInvalidTimestampDraft(false);
+          setFullscreenMessage(null);
           setMode(nextMode);
-          setMobileNav(false);
+          closeMobileNav(false);
         }}
       />
 
-      <main className="main-area">
+      <main className="main-area" inert={mobileNav && mobileNavLayout}>
         <Topbar
           mode={mode}
           mobileNav={mobileNav}
           soundEnabled={soundEnabled}
-          onToggleMobileNav={() => setMobileNav((v) => !v)}
+          fullscreen={fullscreen}
+          fullscreenSupported={fullscreenSupported}
+          menuButtonRef={menuButtonRef}
+          fullscreenButtonRef={topbarFullscreenBtnRef}
+          onToggleMobileNav={() => {
+            if (mobileNav) {
+              closeMobileNav(true);
+            } else {
+              setMobileNav(true);
+            }
+          }}
           onToggleSound={handleToggleSound}
-          onToggleFullscreen={toggleFullscreen}
+          onToggleFullscreen={() => void handleToggleFullscreen("topbar")}
         />
 
         <div className="content">
@@ -246,57 +466,83 @@ export default function App() {
             </div>
           </div>
 
-          <div className="workspace-grid">
-            <TimerDial
-              mode={mode}
-              view={view}
-              timestampView={timestampView}
-              timestampLabel={settings.timestamp.label}
-              laps={session.laps}
-              invalidCountdown={invalidCountdown}
-              onStartPause={handleStartPause}
-              onReset={reset}
-              onLap={lap}
+          {!isAmbientClock && (
+            <div className="app-notice-region" role="status" aria-live="polite">
+              {fullscreenMessage && (
+                <p className="app-notice">{fullscreenMessage}</p>
+              )}
+            </div>
+          )}
+
+          {isAmbientClock ? (
+            <ClockScreensaver
+              clockView={clockView}
+              config={settings.clock}
+              fullscreen={false}
+              fullscreenSupported={fullscreenSupported}
+              fullscreenMessage={fullscreenMessage}
+              fullscreenButtonRef={clockFullscreenBtnRef}
+              onUpdateConfig={(patch) => updateModeConfig("clock", patch)}
+              onToggleFullscreen={() => void handleToggleFullscreen("clock")}
             />
+          ) : (
+            <>
+              <div className="workspace-grid">
+                <TimerDial
+                  mode={mode}
+                  view={view}
+                  timestampView={timestampView}
+                  timestampLabel={settings.timestamp.label}
+                  laps={session.laps}
+                  invalidCountdown={invalidCountdown}
+                  onStartPause={handleStartPause}
+                  onReset={reset}
+                  onLap={lap}
+                />
 
-            <aside className="control-stack" aria-label="Timer configuration">
-              <SettingsPanel
+                <aside
+                  className="control-stack"
+                  aria-label="Timer configuration"
+                >
+                  <SettingsPanel
+                    mode={mode}
+                    settings={settings}
+                    locked={locked}
+                    invalidCountdown={invalidCountdown}
+                    phaseTimeTotal={phaseTimeTotal}
+                    timestampView={timestampView}
+                    onTimestampDraftInvalidChange={setInvalidTimestampDraft}
+                    onUpdateModeConfig={updateModeConfig}
+                  />
+                  <PresetsPanel
+                    customPresets={customPresets}
+                    locked={locked}
+                    canSavePreset={
+                      !(
+                        mode === "timestamp" &&
+                        (invalidTimestampDraft || !timestampView.valid)
+                      )
+                    }
+                    onChoosePreset={(preset) => {
+                      setInvalidTimestampDraft(false);
+                      choosePreset(preset);
+                    }}
+                    onAddPreset={addPreset}
+                    onDeletePreset={deletePreset}
+                  />
+                </aside>
+              </div>
+
+              <SessionTimeline
                 mode={mode}
-                settings={settings}
-                locked={locked}
-                invalidCountdown={invalidCountdown}
-                phaseTimeTotal={phaseTimeTotal}
+                view={view}
                 timestampView={timestampView}
-                onTimestampDraftInvalidChange={setInvalidTimestampDraft}
-                onUpdateModeConfig={updateModeConfig}
+                phases={phases}
+                laps={session.laps}
+                onExportLaps={() => downloadLapsCsv(session.laps)}
               />
-              <PresetsPanel
-                customPresets={customPresets}
-                locked={locked}
-                canSavePreset={
-                  !(
-                    mode === "timestamp" &&
-                    (invalidTimestampDraft || !timestampView.valid)
-                  )
-                }
-                onChoosePreset={(preset) => {
-                  setInvalidTimestampDraft(false);
-                  choosePreset(preset);
-                }}
-                onAddPreset={addPreset}
-                onDeletePreset={deletePreset}
-              />
-            </aside>
-          </div>
-
-          <SessionTimeline
-            mode={mode}
-            view={view}
-            timestampView={timestampView}
-            phases={phases}
-            laps={session.laps}
-            onExportLaps={() => downloadLapsCsv(session.laps)}
-          />
+            </>
+          )}
 
           <footer className="app-footer">
             <span>AIKA VIESTIN © 2026 · BUILT FOR FOCUS</span>
@@ -312,7 +558,7 @@ export default function App() {
           type="button"
           className="nav-backdrop"
           aria-label="Close navigation"
-          onClick={() => setMobileNav(false)}
+          onClick={() => closeMobileNav(true)}
         >
           <X size={24} />
         </button>
