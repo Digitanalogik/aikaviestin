@@ -4,7 +4,9 @@ Reusable `run_workflow` scripts for coordinating distributed parallel AI agents 
 
 ## `parallel_worktrees.py`
 
-Orchestrates a wave of parallel agents working in isolated `.worktrees/<slug>` directories under the Coordinator-Integrated Local Worktree model documented in [docs/ORCHESTRATION.md](../docs/ORCHESTRATION.md).
+Orchestrates a wave of parallel agents working in isolated `worktrees/<slug>` directories under the Coordinator-Integrated Local Worktree model documented in [docs/ORCHESTRATION.md](../docs/ORCHESTRATION.md).
+
+> **Permission prerequisite:** Background `run_workflow` agents cannot respond to interactive write-approval prompts. Ensure your CLI permission settings allow file edits inside `worktrees/` before dispatching unattended parallel waves.
 
 ### Phases
 

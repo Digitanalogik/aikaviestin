@@ -76,21 +76,21 @@ The supplied audit is a triage list, not a set of completed changes. F-01 was re
 
 - **F-01 — numeric setting labels (resolved):** [src/components/NumberSetting.tsx](../src/components/NumberSetting.tsx) now uses explicit `useId()` `<label htmlFor>` + `aria-describedby` unit association. All UI and unit tests pass (`npm test` green).
 
-### P1 — functional, state, and UX findings
+### P1 — functional, state, and UX findings (resolved)
 
-| ID   | Finding                                                                                                                                     | Suggested direction                                                                                                     |
-| :--- | :------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------- |
-| F-02 | Controlled number inputs reject clearing the final digit, making editing awkward.                                                           | Keep a transient draft while focused; permit empty input and clamp/restore on blur.                                     |
-| F-03 | Preset/mode actions can bypass the running/paused edit lock and replace unrelated mode settings.                                            | Guard destructive actions while locked; apply only the preset’s mode-specific settings without overwriting other modes. |
-| F-04 | Resetting the session in an effect can briefly evaluate an old session against new phases, causing stale UI or a phantom completion signal. | Use React’s derived-reset pattern or equivalent synchronous plan/session synchronization; test mode/preset transitions. |
-| F-05 | The keyboard handler ignores `R` and `L` while a button has focus after mouse interaction.                                                  | Keep Space’s native button behavior, but allow R/L when focus is on a button rather than a text editing control.        |
-| F-06 | AudioContext creation outside a user gesture can remain suspended on mobile/Safari.                                                         | Unlock a shared context during a user gesture, then resume/schedule alerts safely.                                      |
-| F-07 | The 40 ms interval runs while idle, paused, or completed, causing unnecessary full-tree renders.                                            | Run the refresh loop only while running and settle immediately on visibility changes.                                   |
+| ID   | Finding                                                                                                                                     | Resolution & verification                                                                                                                                                                                                                                                                                                                           |
+| :--- | :------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F-02 | Controlled number inputs reject clearing the final digit, making editing awkward.                                                           | Resolved in [NumberSetting.tsx](../src/components/NumberSetting.tsx): transient focused `draft` string with live in-range updates and clamp/restore on blur or Enter (`tests/number-setting.test.tsx`).                                                                                                                                             |
+| F-03 | Preset/mode actions can bypass the running/paused edit lock and replace unrelated mode settings.                                            | Resolved in [storage.ts](../src/domain/storage.ts) (`applyPresetSettings` merges only the preset's mode), [PresetsPanel.tsx](../src/components/PresetsPanel.tsx), and [App.tsx](../src/App.tsx): preset apply buttons are locked while running/paused while sidebar mode switching remains instant (`tests/storage.test.ts`, `tests/app.test.tsx`). |
+| F-04 | Resetting the session in an effect can briefly evaluate an old session against new phases, causing stale UI or a phantom completion signal. | Resolved in [useTimer.ts](../src/hooks/useTimer.ts): synchronous derived reset keyed by deterministic `mode` + phase signature (`tests/useTimer.test.ts`).                                                                                                                                                                                          |
+| F-05 | The keyboard handler ignores `R` and `L` while a button has focus after mouse interaction.                                                  | Resolved in [App.tsx](../src/App.tsx): `R` and `L` work when a button has focus, `Space` keeps native button behavior and guards zero-duration countdowns, and `Escape` closes mobile nav (`tests/app.test.tsx`).                                                                                                                                   |
+| F-06 | AudioContext creation outside a user gesture can remain suspended on mobile/Safari.                                                         | Resolved in [audio.ts](../src/adapters/audio.ts) and [App.tsx](../src/App.tsx): lazily unlocked shared `AudioContext` singleton via `unlockAudio()` on start/resume/unmute (`tests/audio.test.ts`).                                                                                                                                                 |
+| F-07 | The 40 ms interval runs while idle, paused, or completed, causing unnecessary full-tree renders.                                            | Resolved in [useTimer.ts](../src/hooks/useTimer.ts): 40 ms refresh interval runs only while `status === "running"`, plus `visibilitychange` settlement (`tests/useTimer.test.ts`).                                                                                                                                                                  |
 
 ### P2 — accessibility, performance, and infrastructure hardening
 
-- **F-08:** correct the Stopwatch caption, add mobile-nav `type`/`aria-expanded`/Escape/inert behavior, and either render or remove the unused mode description metadata.
-- **F-09:** consider a favicon and offline PWA support, explicit S3 cache/error-response behavior, a self-only CSP, and a pre-deploy guard that verifies a fresh `dist/index.html`. AWS identifiers in the existing runbook are operational metadata, not secrets to copy into new docs; retain appropriate billing and IAM guardrails.
+- **F-08 (resolved):** Stopwatch caption now reflects `MINUTES · SECONDS · CENTISECONDS` under 1h and `HOURS · MINUTES · SECONDS · CS` at 1h+ with `role="timer"` in [TimerDial.tsx](../src/components/TimerDial.tsx) (`tests/timer-dial.test.tsx`); mobile nav exposes `aria-expanded`, `aria-controls`, `Escape` dismissal, and off-canvas `visibility: hidden` ([Topbar.tsx](../src/components/Topbar.tsx), [Sidebar.tsx](../src/components/Sidebar.tsx), [responsive.css](../src/styles/responsive.css)); sidebar mode buttons expose `MODES[id].description` via `title`.
+- **F-09 (open):** consider a favicon and offline PWA support, explicit S3 cache/error-response behavior, a self-only CSP, and a pre-deploy guard that verifies a fresh `dist/index.html`. AWS identifiers in the existing runbook are operational metadata, not secrets to copy into new docs; retain appropriate billing and IAM guardrails.
 
 ### P3 — documentation and maintainability debt
 
@@ -103,11 +103,12 @@ The supplied audit is a triage list, not a set of completed changes. F-01 was re
 - Pinned Prettier (`devDependencies`) with `.prettierignore`, plus root scripts `format`, `format:check`, `check:cdk`, `verify`, and `wt`.
 - Extracted thin browser adapters (`src/adapters/*`), modular UI components (`src/components/*`), and tokenized modular stylesheets (`src/styles/tokens.css`, `layout.css`, `timer.css`, `panels.css`, `responsive.css`).
 - Added parallel worktree lifecycle/lease orchestration (`scripts/worktree.mjs`, `docs/ORCHESTRATION.md`, `docs/templates/worker-brief.md`, `workflows/parallel_worktrees.py`).
+- Expanded Vitest coverage across `tests/number-setting.test.tsx`, `tests/useTimer.test.ts`, `tests/audio.test.ts`, `tests/timer-dial.test.tsx`, `tests/storage.test.ts`, `tests/csv.test.ts`, and `tests/app.test.tsx`.
 
 **Still proposed (not yet implemented):**
 
 - GitHub Actions verification CI workflow (`.github/workflows/ci.yml`) running `npm run verify` on pushes and PRs without AWS mutations.
-- Expanded `storage` / `useTimer` / `app` interaction tests and CDK assertion tests (`aws-cdk-lib/assertions`).
+- CDK assertion tests (`aws-cdk-lib/assertions`).
 
 ## 8. Execution roadmap
 

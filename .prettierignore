@@ -1,5 +1,6 @@
 node_modules/
 dist/
+worktrees/
 .worktrees/
 *.tsbuildinfo
 package-lock.json

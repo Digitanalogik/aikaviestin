@@ -69,7 +69,7 @@ function getRepoContext() {
   const worktrees = parseWorktrees(git(["worktree", "list", "--porcelain"]));
   const primaryRoot = worktrees[0]?.path ?? topLevel;
   const leasesDir = path.join(commonDir, "wt-leases");
-  const worktreesRoot = path.join(primaryRoot, ".worktrees");
+  const worktreesRoot = path.join(primaryRoot, "worktrees");
   return {
     topLevel,
     primaryRoot,
@@ -652,15 +652,15 @@ function printHelp() {
 
 Commands:
   create <slug> [--base <ref>] [--scope <p1,p2>] [--title "..."] [--bootstrap] [--no-cdk] [--allow-shared] [--force]
-      Create .worktrees/<slug> on branch wt/<slug> with an exclusive write-scope lease.
+      Create worktrees/<slug> on branch wt/<slug> with an exclusive write-scope lease.
   bootstrap <slug> [--no-cdk]
-      Install isolated root + CDK node_modules inside .worktrees/<slug> via npm ci.
+      Install isolated root + CDK node_modules inside worktrees/<slug> via npm ci.
   list [--json]
       List active worktrees, branches, dirty state, and write-scope leases.
   audit [<slug>]
       Verify committed and uncommitted changes stay within the registered lease.
   verify <slug>
-      Run lease audit followed by npm run verify inside .worktrees/<slug>.
+      Run lease audit followed by npm run verify inside worktrees/<slug>.
   integrate <slug> [--no-ff] [--keep]
       Coordinator gate: audit, rebase onto main, run npm run verify, integrate into local main.
   clean <slug> [--force] | clean --prune

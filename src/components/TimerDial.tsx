@@ -149,6 +149,7 @@ export function TimerDial({
             {phaseLabel}
           </span>
           <div
+            role="timer"
             className={`clock-display ${mode === "stopwatch" ? "with-fractions" : ""}`}
             aria-label={`${display} on timer`}
           >
@@ -158,7 +159,9 @@ export function TimerDial({
             {view.status === "completed"
               ? "Nicely done. Ready for another?"
               : mode === "stopwatch"
-                ? "HOURS · MINUTES · SECONDS"
+                ? view.elapsedMs >= 3_600_000
+                  ? "HOURS · MINUTES · SECONDS · CS"
+                  : "MINUTES · SECONDS · CENTISECONDS"
                 : `ROUND ${view.phase?.round ?? 1} OF ${view.phase?.rounds ?? 1}`}
           </span>
         </div>

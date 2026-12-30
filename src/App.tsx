@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ShieldCheck, X } from "lucide-react";
-import { playPhaseSignal } from "./adapters/audio";
+import { playPhaseSignal, unlockAudio } from "./adapters/audio";
 import { downloadLapsCsv } from "./adapters/csv";
 import { toggleFullscreen } from "./adapters/fullscreen";
 import { PresetsPanel } from "./components/PresetsPanel";
@@ -10,6 +10,7 @@ import { Sidebar } from "./components/Sidebar";
 import { TimerDial } from "./components/TimerDial";
 import { Topbar } from "./components/Topbar";
 import {
+  applyPresetSettings,
   loadPreferences,
   savePreferences,
   type Preset,
@@ -32,6 +33,10 @@ export default function App() {
   );
   const { settings, soundEnabled, customPresets } = preferences;
   const locked = view.status === "running" || view.status === "paused";
+  const invalidCountdown =
+    mode === "countdown" &&
+    settings.countdown.minutes === 0 &&
+    settings.countdown.seconds === 0;
   const { title, subtitle } = MODES[mode];
   const phaseMarker = `${mode}:${view.phaseIndex}:${view.status}`;
   const lastSignal = useRef({
@@ -39,6 +44,14 @@ export default function App() {
     phaseIndex: view.phaseIndex,
     status: view.status,
   });
+
+  const handleStartPause = useCallback(() => {
+    if (invalidCountdown) return;
+    if (view.status !== "running" && soundEnabled) {
+      unlockAudio();
+    }
+    startPause();
+  }, [invalidCountdown, soundEnabled, startPause, view.status]);
 
   useEffect(() => {
     savePreferences(preferences);
@@ -66,25 +79,31 @@ export default function App() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && mobileNav) {
+        setMobileNav(false);
+        return;
+      }
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey)
         return;
-      const target = event.target as HTMLElement;
+      const target = event.target as HTMLElement | null;
       if (
-        target.closest(
-          'input, textarea, select, button, [contenteditable="true"]',
-        )
-      )
+        target?.closest('input, textarea, select, [contenteditable="true"]')
+      ) {
         return;
-      if (event.code === "Space") {
-        event.preventDefault();
-        startPause();
       }
-      if (event.key.toLowerCase() === "r") reset();
-      if (event.key.toLowerCase() === "l" && mode === "stopwatch") lap();
+      if (event.code === "Space") {
+        if (target?.closest("button, a[href], summary")) return;
+        event.preventDefault();
+        handleStartPause();
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === "r") reset();
+      if (key === "l" && mode === "stopwatch") lap();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [lap, mode, reset, startPause]);
+  }, [handleStartPause, lap, mobileNav, mode, reset]);
 
   function updateSettings(next: TimerSettings): void {
     if (locked) return;
@@ -99,9 +118,10 @@ export default function App() {
   }
 
   function choosePreset(preset: Preset): void {
+    if (locked) return;
     setPreferences((p) => ({
       ...p,
-      settings: structuredClone(preset.settings),
+      settings: applyPresetSettings(p.settings, preset),
     }));
     setMode(preset.mode);
     setMobileNav(false);
@@ -130,10 +150,14 @@ export default function App() {
     }));
   }
 
-  const invalidCountdown =
-    mode === "countdown" &&
-    settings.countdown.minutes === 0 &&
-    settings.countdown.seconds === 0;
+  function handleToggleSound(): void {
+    setPreferences((p) => {
+      const nextSoundEnabled = !p.soundEnabled;
+      if (nextSoundEnabled) unlockAudio();
+      return { ...p, soundEnabled: nextSoundEnabled };
+    });
+  }
+
   const phaseTimeTotal = phases.length ? totalDuration(phases) : null;
 
   return (
@@ -150,11 +174,10 @@ export default function App() {
       <main className="main-area">
         <Topbar
           mode={mode}
+          mobileNav={mobileNav}
           soundEnabled={soundEnabled}
           onToggleMobileNav={() => setMobileNav((v) => !v)}
-          onToggleSound={() =>
-            setPreferences((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
-          }
+          onToggleSound={handleToggleSound}
           onToggleFullscreen={toggleFullscreen}
         />
 
@@ -179,7 +202,7 @@ export default function App() {
               view={view}
               laps={session.laps}
               invalidCountdown={invalidCountdown}
-              onStartPause={startPause}
+              onStartPause={handleStartPause}
               onReset={reset}
               onLap={lap}
             />
@@ -195,6 +218,7 @@ export default function App() {
               />
               <PresetsPanel
                 customPresets={customPresets}
+                locked={locked}
                 onChoosePreset={choosePreset}
                 onAddPreset={addPreset}
                 onDeletePreset={deletePreset}

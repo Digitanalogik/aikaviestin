@@ -10,7 +10,10 @@ export interface SidebarProps {
 
 export function Sidebar({ mode, mobileNav, onSelectMode }: SidebarProps) {
   return (
-    <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
+    <aside
+      id="sidebar-nav"
+      className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}
+    >
       <div className="brand">
         <span className="brand-mark">
           <Timer size={23} strokeWidth={2.4} />
@@ -33,6 +36,7 @@ export function Sidebar({ mode, mobileNav, onSelectMode }: SidebarProps) {
                 type="button"
                 className={`mode-nav-item ${mode === id ? "selected" : ""}`}
                 aria-current={mode === id ? "page" : undefined}
+                title={item.description}
                 onClick={() => onSelectMode(id)}
               >
                 <Icon size={20} strokeWidth={1.8} />

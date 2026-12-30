@@ -4,6 +4,7 @@ import { MODES } from "../modes";
 
 export interface TopbarProps {
   mode: TimerMode;
+  mobileNav: boolean;
   soundEnabled: boolean;
   onToggleMobileNav: () => void;
   onToggleSound: () => void;
@@ -12,6 +13,7 @@ export interface TopbarProps {
 
 export function Topbar({
   mode,
+  mobileNav,
   soundEnabled,
   onToggleMobileNav,
   onToggleSound,
@@ -22,7 +24,9 @@ export function Topbar({
       <div className="topbar-left">
         <button
           type="button"
-          aria-label="Open navigation"
+          aria-label="Toggle navigation"
+          aria-expanded={mobileNav}
+          aria-controls="sidebar-nav"
           className="icon-button mobile-menu"
           onClick={onToggleMobileNav}
         >

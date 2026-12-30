@@ -6,10 +6,10 @@ This guide defines how multiple AI agents (and human maintainers) collaborate sa
 
 Parallel collaboration separates **integration authority** from **feature execution**:
 
-| Role                         | Workspace & Branch                | Permitted Actions                                                                                                                                                                                                                               | Forbidden Actions                                                                                                                                                                                    |
-| :--------------------------- | :-------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Coordinator / Integrator** | Primary repo root (`main`)        | Decompose tasks into disjoint scopes, create/bootstrap worktrees, run `wt audit` & `wt integrate`, batch updates to shared docs/wiring, push to `origin main` **only on explicit `GO!`**, run AWS/CDK ops **only on explicit deploy approval**. | Skipping `wt audit` or `npm run verify` before integrating a branch.                                                                                                                                 |
-| **Worktree Worker**          | `.worktrees/<slug>` (`wt/<slug>`) | Read any file for context; edit **only** files inside its leased `--scope`; run `npm run verify` in its worktree; commit cleanly to `wt/<slug>`; return a structured handoff report.                                                            | Editing files outside `--scope`, editing shared docs/manifests, merging into `main`, running `git push` (even if `GO!` appears in context), creating tags/releases, or running any AWS/CDK mutation. |
+| Role                         | Workspace & Branch               | Permitted Actions                                                                                                                                                                                                                               | Forbidden Actions                                                                                                                                                                                    |
+| :--------------------------- | :------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Coordinator / Integrator** | Primary repo root (`main`)       | Decompose tasks into disjoint scopes, create/bootstrap worktrees, run `wt audit` & `wt integrate`, batch updates to shared docs/wiring, push to `origin main` **only on explicit `GO!`**, run AWS/CDK ops **only on explicit deploy approval**. | Skipping `wt audit` or `npm run verify` before integrating a branch.                                                                                                                                 |
+| **Worktree Worker**          | `worktrees/<slug>` (`wt/<slug>`) | Read any file for context; edit **only** files inside its leased `--scope`; run `npm run verify` in its worktree; commit cleanly to `wt/<slug>`; return a structured handoff report.                                                            | Editing files outside `--scope`, editing shared docs/manifests, merging into `main`, running `git push` (even if `GO!` appears in context), creating tags/releases, or running any AWS/CDK mutation. |
 
 > **Why this matters:** `GO!` in `AGENTS.md` authorizes staging, committing, and pushing from `main` to `origin main`. Workers on `wt/*` branches must never interpret `GO!` as permission to push a worker branch or merge directly into `main`.
 
@@ -50,7 +50,7 @@ Also serialize changes to thin wiring files (`src/App.tsx`, `src/modes.ts`, `src
 
 ## 3. Worktree lifecycle CLI (`npm run wt`)
 
-All local worktrees live under `.worktrees/<slug>` (gitignored) and track exclusive write-scope leases inside `<git-common-dir>/wt-leases/<slug>.json`, keeping every worktree's `git status` clean.
+All local worktrees live under `worktrees/<slug>` (gitignored, non-dot so headless agents can write inside leased files without dot-directory prompts) and track exclusive write-scope leases inside `<git-common-dir>/wt-leases/<slug>.json`, keeping every worktree's `git status` clean.
 
 ```bash
 # 1. Create a leased worktree and install isolated root + CDK dependencies
@@ -80,6 +80,7 @@ npm run wt -- clean --prune
 ### Environment isolation rules
 
 - **Dependencies:** Fresh worktrees do not share gitignored `node_modules/`. Always run `--bootstrap` (or `npm run wt -- bootstrap <slug>`), which runs deterministic `npm ci` in both the worktree root and `cdk/`.
+- **Headless workflow permissions:** Background `run_workflow` workers cannot answer interactive file-write permission prompts. If your CLI policy prompts on writes inside gitignored `worktrees/<slug>`, either allow writes under `worktrees/` in your CLI rules or run workers interactively inside each worktree directory.
 - **Dev/preview servers:** Never bind parallel Vite servers to the default port `5173`/`4173`. Pass `--port 0` (e.g., `npx vite --port 0`) if an agent needs a local preview server.
 - **Formatting:** Prettier is pinned in `devDependencies`. Run `npm run format` / `npm run format:check` inside the worktree; never use floating `npx --yes prettier`.
 
@@ -90,6 +91,6 @@ When fanning out a batch of parallel worktree tasks:
 1. **Pre-flight on `main`:** Confirm `main` is clean and passes `npm run verify`. Never fan out from a red baseline.
 2. **Partition scopes:** Assign each worker a unique `<slug>` and disjoint `--scope`. `wt create` rejects overlapping leases before any worker starts.
 3. **Dispatch workers:** Give each worker a brief based on [docs/templates/worker-brief.md](templates/worker-brief.md) (or run [workflows/parallel_worktrees.py](../workflows/parallel_worktrees.py)).
-4. **Collect handoffs:** Each worker commits its work on `wt/<slug>`, passes `npm run verify` inside `.worktrees/<slug>`, and reports any documentation or shared-wiring notes in `doc_notes` instead of editing shared docs directly.
+4. **Collect handoffs:** Each worker commits its work on `wt/<slug>`, passes `npm run verify` inside `worktrees/<slug>`, and reports any documentation or shared-wiring notes in `doc_notes` instead of editing shared docs directly.
 5. **Integrate serially:** On `main`, run `npm run wt -- integrate <slug>` one branch at a time (foundational slices first). Each integration automatically audits scope, rebases onto the latest `main`, re-runs full `npm run verify`, merges into local `main`, and removes the worktree.
 6. **Batch shared updates:** After the wave is integrated, the Coordinator applies any accumulated `doc_notes` (updating `docs/KNOWLEDGE_BANK.md`, `AGENTS.md`, or `src/App.tsx` wiring) in one clean commit, runs `npm run verify`, and waits for explicit `GO!` before pushing to `origin main`.

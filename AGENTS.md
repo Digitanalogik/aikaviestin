@@ -13,7 +13,7 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 - Run application commands from the repository root. Install dependencies with `npm install` when needed: `npm run dev`, `npm run check`, `npm run check:cdk`, `npm test`, `npm run build`, `npm run preview`, `npm run format`, `npm run format:check`, `npm run verify`, and `npm run wt -- <command>`.
 - CDK commands run from `cdk/` after `npm ci` there. `npm run typecheck` (or `npm run check:cdk` from the root) is safe to run locally; `cdk synth`, `cdk diff`, `cdk deploy`, and `cdk destroy` are separate AWS operations requiring explicit approval.
 - Prettier is pinned in root `devDependencies` with `.prettierignore`. Use `npm run format` to format and `npm run verify` as the canonical local verification gate (formatting, root TypeScript, CDK TypeScript, Vitest, and Vite build).
-- Do not edit `package-lock.json` manually or commit generated files such as `node_modules`, `dist`, `.worktrees`, or `cdk/cdk.out`.
+- Do not edit `package-lock.json` manually or commit generated files such as `node_modules`, `dist`, `worktrees`, or `cdk/cdk.out`.
 
 ## Architecture and file map
 
@@ -72,9 +72,9 @@ Read [docs/carbon_mental_map.md](docs/carbon_mental_map.md) for the historical a
 
 ## Parallel worktree orchestration
 
-- Follow [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md) when running multiple agents concurrently. Local worktrees live under gitignored `.worktrees/<slug>` on `wt/<slug>` branches, managed via `npm run wt -- <command>`.
+- Follow [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md) when running multiple agents concurrently. Local worktrees live under gitignored `worktrees/<slug>` on `wt/<slug>` branches, managed via `npm run wt -- <command>`.
 - **Coordinator (`main`):** partitions work into disjoint `--scope` leases, creates/bootstraps worktrees, runs `npm run wt -- integrate <slug>` serially (audit -> rebase -> `npm run verify` -> local merge -> cleanup), batches shared doc/wiring edits, and handles `GO!` pushes.
-- **Worktree Worker (`wt/<slug>`):** operates strictly inside `.worktrees/<slug>`, edits only its leased `--scope`, leaves shared docs/manifests untouched (reporting `doc_notes` in its handoff), commits to `wt/<slug>`, and **never** runs `git push`, merges to `main`, or invokes AWS/CDK commands—even if `GO!` appears in context.
+- **Worktree Worker (`wt/<slug>`):** operates strictly inside `worktrees/<slug>`, edits only its leased `--scope`, leaves shared docs/manifests untouched (reporting `doc_notes` in its handoff), commits to `wt/<slug>`, and **never** runs `git push`, merges to `main`, or invokes AWS/CDK commands—even if `GO!` appears in context.
 
 ## GitHub and `GO!` authorization
 

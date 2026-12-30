@@ -161,6 +161,25 @@ export function savePreferences(preferences: PersistedPreferences): void {
   }
 }
 
+export function applyPresetSettings(
+  current: TimerSettings,
+  preset: Preset,
+): TimerSettings {
+  const next = structuredClone(current);
+  if (preset.mode === "stopwatch") {
+    return next;
+  }
+  const normalized = normalizeSettings(preset.settings);
+  if (preset.mode === "countdown") {
+    next.countdown = structuredClone(normalized.countdown);
+  } else if (preset.mode === "pomodoro") {
+    next.pomodoro = structuredClone(normalized.pomodoro);
+  } else {
+    next.intervals = structuredClone(normalized.intervals);
+  }
+  return next;
+}
+
 export const BUILT_IN_PRESETS: Preset[] = [
   {
     id: "quick-five",

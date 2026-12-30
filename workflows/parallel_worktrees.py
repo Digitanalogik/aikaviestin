@@ -5,7 +5,7 @@ Run via the `run_workflow` tool with `ScriptPath` pointing to this file and
 
 Safety boundaries:
 - Fails fast in Phase 1 if any two tasks have overlapping write scopes.
-- Workers edit strictly inside `.worktrees/<slug>` on `wt/<slug>` branches.
+- Workers edit strictly inside `worktrees/<slug>` on `wt/<slug>` branches.
 - Never runs `git push`, `git tag`, or any AWS/CDK mutation.
 """
 
@@ -55,7 +55,7 @@ def run_wt(repo_root: str, wt_args: list[str]) -> str:
 
 def build_worker_prompt(repo_root: str, task: dict) -> str:
     slug = task["slug"]
-    wt_dir = os.path.join(repo_root, ".worktrees", slug)
+    wt_dir = os.path.join(repo_root, "worktrees", slug)
     scope = ", ".join(task["allowed_paths"])
     extra_verify = task.get("verify_cmd", "npm run verify")
     return f"""Worktree task: {task.get("title", slug)}

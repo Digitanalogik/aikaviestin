@@ -5,6 +5,7 @@ import { MODES } from "../modes";
 
 export interface PresetsPanelProps {
   customPresets: readonly Preset[];
+  locked: boolean;
   onChoosePreset: (preset: Preset) => void;
   onAddPreset: (name: string) => void;
   onDeletePreset: (id: string) => void;
@@ -12,6 +13,7 @@ export interface PresetsPanelProps {
 
 export function PresetsPanel({
   customPresets,
+  locked,
   onChoosePreset,
   onAddPreset,
   onDeletePreset,
@@ -72,7 +74,12 @@ export function PresetsPanel({
           const Icon = MODES[preset.mode].icon;
           return (
             <div className="preset-row" key={preset.id}>
-              <button type="button" onClick={() => onChoosePreset(preset)}>
+              <button
+                type="button"
+                disabled={locked}
+                title={locked ? "Reset timer to apply preset" : undefined}
+                onClick={() => onChoosePreset(preset)}
+              >
                 <span className="preset-icon">
                   <Icon size={17} />
                 </span>
